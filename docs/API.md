@@ -1,20 +1,20 @@
 # API
 
-API conventions and, later, the endpoint reference.
-
-**Status:** API style (REST, RPC or other) not chosen, no endpoints yet.
+REST under `/api/v1`. While the app runs, `/docs` on its address shows the full generated reference.
 
 ## Conventions
 
-These apply whichever style is chosen:
-
-- Validate every input on the server.
-- Require authentication by default. Public endpoints are explicit exceptions.
-- Use one consistent error format, without internal details or personal data.
-- Limit the size of every list response.
-- Send dates and times as ISO 8601 in UTC.
-- Do not break existing clients.
+- Every `/api/v1` request needs `Authorization: Bearer <token>`. The token changes at each launch; permanent API keys are not built yet.
+- Request bodies are validated, and unknown fields are rejected.
+- Errors are FastAPI's format: `{"detail": ...}`, a message or, for a 422, a list of problems.
+- Lists take `limit` (default 100, maximum 500) and `offset`.
+- Dates and times are ISO 8601 in UTC.
 
 ## Endpoints
 
-None yet.
+| Method and path | Does |
+|---|---|
+| `GET /tasks` | List tasks, open ones first, then newest first |
+| `POST /tasks` | Create: `title` |
+| `PATCH /tasks/{id}` | Change `title` or `completed` |
+| `DELETE /tasks/{id}` | Delete permanently |

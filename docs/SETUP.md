@@ -1,19 +1,56 @@
 # Setup
 
-How to get the project running on a new machine. Every command here must have been run successfully.
+How to install, run and test on Windows. Run everything from the repo root in PowerShell, in a normal (not administrator) terminal.
+
+## Requirements
+
+- Git, Node 24 and pnpm
+- [uv](https://docs.astral.sh/uv/), which also installs Python 3.13
+- WebView2 runtime, included in Windows 11
 
 ## Get the code
-
-Requires Git and access to the private GitHub repository.
 
 ```
 git clone https://github.com/YSharara7/personal-os.git
 ```
 
-## Install, run and test
+## Build and install the app
 
-Nothing to install or run yet. Add commands here once the stack is chosen.
+```
+powershell -ExecutionPolicy Bypass -File desktop\build.ps1
+```
+
+This installs PersonalOS for the current user and adds it to the Start menu. Run it again to update; your data is not touched. Add `-NoInstall` to only build it. The first build takes about two minutes.
+
+## Tests
+
+```
+uv run --directory backend pytest
+pnpm --dir web build
+```
+
+The second command also type-checks the interface.
+
+## Development with live reload
+
+Use a separate data folder so you don't touch your real data:
+
+```
+$env:PERSONALOS_DATA_DIR = "$env:TEMP\personalos-dev"
+$env:PERSONALOS_TOKEN = "dev"
+uv run --directory backend uvicorn --factory app.main:create_app --reload
+```
+
+In a second terminal run `pnpm --dir web dev`, then open http://localhost:5173/#token=dev
+
+## New migration
+
+With the same `PERSONALOS_DATA_DIR` set, change the models, then run this and read the generated file:
+
+```
+uv run --directory backend alembic revision --autogenerate -m "describe the change"
+```
 
 ## Secrets
 
-Never commit secrets. When the first one is needed, add its file to `.gitignore` before creating it, and list only the variable name here.
+None yet. Never commit secrets.

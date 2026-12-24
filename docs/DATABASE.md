@@ -2,17 +2,33 @@
 
 Data principles, schema and migration rules.
 
-**Status:** database not chosen, no schema yet.
+**Status:** SQLite through SQLAlchemy, with Alembic migrations that run when the app starts.
 
 ## Principles
 
 - Each fact has one source of truth. Store derived data only when there is a measured need.
 - Let the database enforce its rules: foreign keys, unique constraints, not-null.
-- Change the schema only through migrations committed to Git.
-- Store timestamps in UTC. Store the time zone too when local time matters.
+- Every main table inherits `Base`: `id` (UUID), `created_at`, `updated_at`.
+- Store timestamps in UTC with `UtcDateTime`. Store the time zone too when local time matters.
+- Store money as whole cents plus a currency.
+- Missing health data stays missing. It is never zero.
+- Imported rows keep their source and external ID, unique together, to block duplicates.
 - Writes that must succeed together share a transaction.
+- Change the schema only through migrations committed to Git. A test checks that they match the models.
 - Back up data before a destructive migration.
 
 ## Schema
 
-None yet.
+### tasks
+
+| Column | Type | Notes |
+|---|---|---|
+| `title` | text | 1 to 500 characters, checked by the API |
+| `completed_at` | UTC datetime, nullable | Null means open |
+
+## Planned tables
+
+- **MVP:** `projects`, `tasks.parent_id`, `tags`, `habits`, `habit_logs`, `journal_entries`, `settings`
+- **Then:** `goals`, `milestones`, `calendar_events`, `attachments`, `links`
+- **Health:** `metrics`, `measurements`, `sleep_sessions`, `exercises`, `workouts`, `workout_sets`
+- **Finance:** `accounts`, `transactions`, `categories`, `budgets`, `subscriptions`
