@@ -15,6 +15,7 @@ REST under `/api/v1`. While the app runs, `/docs` on its address shows the full 
 | Method and path | Does |
 |---|---|
 | `GET /tasks` | List tasks: open ones first by due date, highest priority, then newest; then completed ones, latest first. `view` narrows it to `today`, `upcoming`, `overdue` (open tasks only) or `completed` |
+| `GET /tasks/counts` | Number of open tasks in `all`, `today`, `upcoming` and `overdue` |
 | `POST /tasks` | Create: `title`, optional `due_on` and `priority` (1 low, 2 medium, 3 high) |
 | `PATCH /tasks/{id}` | Change `title`, `completed`, `due_on` or `priority`. Null clears the last two |
 | `DELETE /tasks/{id}` | Delete permanently |

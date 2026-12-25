@@ -1,7 +1,89 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --animate-rise: rise 0.2s ease-out;
+  --animate-late: appear 0.2s 0.3s both;
+}
+
 /* The browser's default focus ring is almost invisible in dark mode. */
-:focus-visible {
-  outline: 2px solid var(--color-sky-500);
-  outline-offset: 1px;
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-blue-500);
+    outline-offset: 1px;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop {
+  40% {
+    transform: scale(1.25);
+  }
+}
+
+/* Round checkbox. Its text color sets the ring, so a priority only needs a text color. */
+.round-check {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.round-check::after {
+  content: "";
+  width: 0.3rem;
+  height: 0.6rem;
+  margin-top: -0.15rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  opacity: 0;
+  transform: rotate(45deg);
+  transition: opacity 0.15s;
+}
+.round-check:hover::after {
+  opacity: 0.6;
+}
+.round-check:checked {
+  color: var(--color-blue-600);
+  background: currentColor;
+  animation: pop 0.25s ease-out;
+}
+.round-check:checked::after {
+  border-color: white;
+  opacity: 1;
+}
+
+::view-transition-group(*) {
+  animation-duration: 0.22s;
+}
+/* Clicks go through to the page while something is still moving. */
+::view-transition {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+    transition: none !important;
+  }
 }

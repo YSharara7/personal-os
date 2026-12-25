@@ -1,7 +1,7 @@
 import { useState, type SubmitEvent } from 'react'
 import { api, message } from './api'
 import { PageHeader } from './PageHeader'
-import { card, errorText, field, primaryButton, quietText } from './ui'
+import { card, errorText, field, primaryButton, quietButton, quietText } from './ui'
 
 export type BackupStatus = {
   password_set: boolean
@@ -16,7 +16,7 @@ type Props = { status?: BackupStatus; loadError: string; reload: () => Promise<v
 const formatTime = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 const warning =
-  'mt-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200'
+  'mt-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200'
 
 export function Backups({ status, loadError, reload }: Props) {
   const [busy, setBusy] = useState(false)
@@ -109,7 +109,7 @@ export function Backups({ status, loadError, reload }: Props) {
 
       <div aria-live="polite">
         {busy && <p className={`mt-4 text-sm ${quietText}`}>Working…</p>}
-        {done && <p className="mt-4 text-sm text-emerald-800 dark:text-emerald-300">{done}</p>}
+        {done && <p className="mt-4 text-sm text-green-700 dark:text-green-400">{done}</p>}
       </div>
       {(error || loadError) && (
         <p role="alert" className={`mt-4 ${errorText}`}>
@@ -169,13 +169,13 @@ export function Backups({ status, loadError, reload }: Props) {
                     aria-expanded={restoring === backup.name}
                     disabled={busy}
                     onClick={() => setRestoring(restoring === backup.name ? undefined : backup.name)}
-                    className={`rounded px-2 py-1 hover:text-teal-800 dark:hover:text-teal-300 ${quietText}`}
+                    className={quietButton}
                   >
                     Restore
                   </button>
                 </div>
                 {restoring === backup.name && (
-                  <form onSubmit={(e) => void restore(e, backup.name)} className="mt-3">
+                  <form onSubmit={(e) => void restore(e, backup.name)} className="mt-3 animate-rise">
                     <p>
                       This replaces everything now in PersonalOS with this backup. A copy of the current data is kept on
                       this laptop.
@@ -193,11 +193,11 @@ export function Backups({ status, loadError, reload }: Props) {
                       />
                       <button
                         disabled={busy}
-                        className="rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50"
+                        className="rounded-md bg-red-700 px-4 py-1.5 text-sm font-medium text-white transition hover:bg-red-800 disabled:opacity-50"
                       >
                         Replace my data
                       </button>
-                      <button type="button" onClick={() => setRestoring(undefined)} className="px-3 py-2 hover:underline">
+                      <button type="button" onClick={() => setRestoring(undefined)} className={quietButton}>
                         Cancel
                       </button>
                     </div>

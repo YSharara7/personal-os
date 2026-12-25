@@ -3,12 +3,12 @@ from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.db import get_session, utcnow
 from app.modules.tasks.models import Task
-from app.modules.tasks.schemas import TaskCreate, TaskOut, TaskUpdate, View
+from app.modules.tasks.schemas import TaskCounts, TaskCreate, TaskOut, TaskUpdate, View
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 Db = Annotated[Session, Depends(get_session)]
@@ -24,6 +24,19 @@ def get_task(task_id: uuid.UUID, db: Db) -> Task:
 FoundTask = Annotated[Task, Depends(get_task)]
 
 
+def view_filters() -> dict[View | None, tuple]:
+    # The server runs on the user's laptop, so its local date is the user's date.
+    today = date.today()
+    is_open = Task.completed_at.is_(None)
+    return {
+        None: (),
+        "today": (is_open, Task.due_on == today),
+        "upcoming": (is_open, Task.due_on > today),
+        "overdue": (is_open, Task.due_on < today),
+        "completed": (Task.completed_at.is_not(None),),
+    }
+
+
 @router.get("", response_model=list[TaskOut])
 def list_tasks(
     db: Db,
@@ -32,16 +45,6 @@ def list_tasks(
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
     """Open tasks first, by due date, highest priority, then newest. Then completed ones, latest first."""
-    # The server runs on the user's laptop, so its local date is the user's date.
-    today = date.today()
-    is_open = Task.completed_at.is_(None)
-    filters = {
-        None: (),
-        "today": (is_open, Task.due_on == today),
-        "upcoming": (is_open, Task.due_on > today),
-        "overdue": (is_open, Task.due_on < today),
-        "completed": (Task.completed_at.is_not(None),),
-    }
     order = (
         Task.completed_at.is_not(None),
         Task.completed_at.desc(),
@@ -50,8 +53,24 @@ def list_tasks(
         Task.created_at.desc(),
         Task.id,
     )
-    query = select(Task).where(*filters[view]).order_by(*order)
+    query = select(Task).where(*view_filters()[view]).order_by(*order)
     return db.scalars(query.limit(limit).offset(offset)).all()
+
+
+@router.get("/counts", response_model=TaskCounts)
+def count_tasks(db: Db):
+    """Open tasks in each view."""
+    filters = view_filters()
+
+    def count(*where) -> int:
+        return db.scalar(select(func.count()).select_from(Task).where(*where))
+
+    return TaskCounts(
+        all=count(Task.completed_at.is_(None)),
+        today=count(*filters["today"]),
+        upcoming=count(*filters["upcoming"]),
+        overdue=count(*filters["overdue"]),
+    )
 
 
 @router.post("", response_model=TaskOut, status_code=201)

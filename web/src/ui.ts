@@ -1,9 +1,18 @@
+import { flushSync } from 'react-dom'
+
 /** Class names shared by every screen, so they look like one app. */
-export const card =
-  'rounded-xl border border-teal-900/10 bg-white shadow-sm dark:border-teal-200/10 dark:bg-slate-900'
+export const card = 'rounded-lg border border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-800'
 export const field =
-  'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900'
+  'rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm transition-colors hover:border-neutral-400 dark:border-neutral-600 dark:bg-neutral-800 dark:hover:border-neutral-500'
 export const primaryButton =
-  'rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-teal-800 disabled:opacity-50'
-export const quietText = 'text-slate-600 dark:text-slate-400'
+  'rounded-md bg-blue-600 px-4 py-1.5 text-sm font-medium text-white transition hover:bg-blue-700 active:scale-97 disabled:opacity-50'
+export const quietButton =
+  'rounded-md px-3 py-1.5 text-sm transition hover:bg-neutral-100 active:scale-97 dark:hover:bg-neutral-700'
+export const quietText = 'text-neutral-600 dark:text-neutral-400'
 export const errorText = 'text-sm text-red-700 dark:text-red-400'
+
+/** Applies a state change and lets the browser slide moved items and fade the rest. */
+export function animate(update: () => void) {
+  // Rejects when the window is hidden or another change interrupts; the update still happens.
+  document.startViewTransition(() => flushSync(update)).ready.catch(() => {})
+}

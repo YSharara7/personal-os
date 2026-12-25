@@ -36,3 +36,10 @@ class TaskOut(BaseModel):
     priority: Priority | None
     created_at: datetime
     updated_at: datetime
+
+
+class TaskCounts(BaseModel):
+    all: int
+    today: int
+    upcoming: int
+    overdue: int

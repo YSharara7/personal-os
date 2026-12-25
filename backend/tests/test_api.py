@@ -101,6 +101,7 @@ def test_views_split_tasks_by_due_date(client):
     assert titles(view="upcoming") == ["soon"]
     assert titles(view="completed") == ["done late"]
     assert titles() == ["late", "now", "soon", "someday", "done late"]
+    assert client.get(f"{TASKS}/counts").json() == {"all": 4, "today": 1, "upcoming": 1, "overdue": 1}
     assert client.get(TASKS, params={"view": "nope"}).status_code == 422
 
 
