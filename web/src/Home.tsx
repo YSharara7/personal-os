@@ -1,14 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { api, message } from './api'
-import { addDays, formatDate, formatDue, isoDate } from './dates'
+import { addDays, formatDate, formatDue, formatTime, isoDate, weekday } from './dates'
 import { Ring, type Habit } from './Habits'
 import { Icon, type IconName } from './Icon'
 import { Progress } from './Progress'
-import type { ProjectSummary } from './projectTypes'
+import { classesOn, type ProjectSummary } from './projectTypes'
+import { quoteOf } from './quotes'
 import type { Task } from './Tasks'
 import { card, errorText, quietText } from './ui'
 
-export type Area = 'tasks' | 'calendar' | 'projects' | 'habits' | 'backups'
+export type Area = 'tasks' | 'calendar' | 'projects' | 'classes' | 'habits' | 'backups'
 
 type AreaProps = {
   area: Area
@@ -49,7 +50,7 @@ function AreaCard({ area, title, icon, color, onOpen, children }: AreaProps) {
 }
 
 const greeting = (hour: number) =>
-  hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+  hour >= 5 && hour < 12 ? 'Good morning' : hour >= 12 && hour < 18 ? 'Good afternoon' : 'Good evening'
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`
 
 type Props = {
@@ -96,16 +97,33 @@ export function Home({ projects, projectsError, backupProblem, onOpen, reload }:
       reload()
     }
     window.addEventListener('focus', refresh)
-    return () => window.removeEventListener('focus', refresh)
+    // Keeps the greeting and the day right while the window stays open.
+    const timer = setInterval(() => setVersion((v) => v + 1), 60_000)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      clearInterval(timer)
+    }
   }, [reload])
 
   const overdue = tasks?.filter((task) => task.due_on! < today) ?? []
   const dueToday = tasks?.filter((task) => task.due_on === today) ?? []
   const nextTasks = [...dueToday, ...overdue].slice(0, 4)
-  const planned = habits?.filter((habit) => habit.days.includes((now.getDay() + 6) % 7)) ?? []
+  const planned = habits?.filter((habit) => habit.days.includes(weekday(now))) ?? []
   const habitsLeft = planned.filter((habit) => !habit.done_on.includes(today))
   const topStreak = Math.max(0, ...(habits ?? []).map((habit) => habit.streak))
-  const building = projects?.filter((project) => project.status !== 'done') ?? []
+  const building = projects?.filter(({ kind, status }) => kind === 'project' && status !== 'done') ?? []
+  const classes = projects?.filter(({ kind, status }) => kind === 'class' && status !== 'done') ?? []
+  // Things without a time come last.
+  const agenda = [
+    ...classesOn(projects ?? [], now).map(({ id, icon, name, starts_at, location }) => ({
+      id,
+      title: `${icon} ${name}`,
+      time: starts_at,
+      place: location,
+    })),
+    ...dueToday.map(({ id, title, due_time }) => ({ id, title, time: due_time, place: '' })),
+  ].sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99'))
+  const [quote, author] = quoteOf(now)
   const problem = error || projectsError
 
   return (
@@ -120,11 +138,11 @@ export function Home({ projects, projectsError, backupProblem, onOpen, reload }:
         {[
           'M50 8 Q30 6 17 30',
           'M50 8 Q70 6 83 26',
-          'M50 8 V60',
-          'M17 30 V85',
-          'M83 26 V70',
-          'M17 80 Q34 92 50 60',
-          'M83 70 Q66 92 50 60',
+          'M50 8 V80',
+          'M17 30 V70',
+          'M83 26 V62',
+          'M17 70 Q34 84 50 75',
+          'M83 62 Q66 84 50 75',
         ].map((path) => (
           <path
             key={path}
@@ -197,15 +215,33 @@ export function Home({ projects, projectsError, backupProblem, onOpen, reload }:
                 )
               })}
             </span>
+            <span className="mt-3 block border-t border-neutral-200 pt-3 dark:border-neutral-700">
+              <span className="block font-medium">Today</span>
+              {agenda.slice(0, 5).map(({ id, title, time, place }) => (
+                <span key={id} className="mt-1.5 flex items-baseline gap-2">
+                  <span className={`w-16 shrink-0 text-xs tabular-nums ${quietText}`}>
+                    {time ? formatTime(time) : 'Any time'}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{title}</span>
+                  {place && <span className={`max-w-24 truncate text-xs ${quietText}`}>{place}</span>}
+                </span>
+              ))}
+              {agenda.length > 5 && <span className={`mt-1.5 block ${quietText}`}>{agenda.length - 5} more</span>}
+              {tasks && projects && agenda.length === 0 && <span className={quietText}>Nothing on today</span>}
+            </span>
           </AreaCard>
         </div>
 
         <div className="order-first flex flex-col gap-6 lg:order-none lg:gap-10">
-          <header className="rounded-full bg-neutral-50 py-3 text-center dark:bg-neutral-900">
-            <h1 className="text-2xl font-bold tracking-tight">{greeting(now.getHours())}</h1>
+          <header className="rounded-3xl bg-neutral-50 py-3 text-center dark:bg-neutral-900">
+            <h1 className="text-2xl font-bold tracking-tight">{greeting(now.getHours())}, Youssef</h1>
             <p className={`text-sm ${quietText}`}>
               {now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
             </p>
+            <figure className={`mt-3 text-sm ${quietText}`}>
+              <blockquote className="italic">“{quote}”</blockquote>
+              <figcaption className="text-xs">{author}</figcaption>
+            </figure>
           </header>
           {problem && (
             <p role="alert" className={`text-center ${errorText}`}>
@@ -247,6 +283,34 @@ export function Home({ projects, projectsError, backupProblem, onOpen, reload }:
             ))}
             {building.length > 3 && <span className={quietText}>{building.length - 3} more</span>}
             {projects && building.length === 0 && <span className={quietText}>What do you want to build?</span>}
+          </AreaCard>
+
+          <AreaCard
+            area="classes"
+            title="Classes"
+            icon="classes"
+            color="bg-pink-100 text-pink-700 dark:bg-pink-950 dark:text-pink-300"
+            onOpen={onOpen}
+          >
+            {classes.slice(0, 5).map((course) => (
+              <span key={course.id} className="mb-3 block last:mb-0">
+                <span className="flex items-baseline gap-2">
+                  <span aria-hidden>{course.icon}</span>
+                  <span className="min-w-0 flex-1 truncate font-medium">{course.name}</span>
+                  {course.open_tasks > 0 && (
+                    <span className={`shrink-0 text-xs ${quietText}`}>{course.open_tasks} to do</span>
+                  )}
+                </span>
+                {course.next_milestone && (
+                  <span className={`block truncate text-xs ${quietText}`}>
+                    Next: {course.next_milestone.title}
+                    {course.next_milestone.due_on && `, ${formatDate(course.next_milestone.due_on)}`}
+                  </span>
+                )}
+              </span>
+            ))}
+            {classes.length > 5 && <span className={quietText}>{classes.length - 5} more</span>}
+            {projects && classes.length === 0 && <span className={quietText}>What are you taking?</span>}
           </AreaCard>
         </div>
 

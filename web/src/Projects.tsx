@@ -1,20 +1,37 @@
 import { useState, type SubmitEvent } from 'react'
 import { api, message } from './api'
-import { formatDate } from './dates'
+import { formatDate, WEEKDAYS } from './dates'
 import { Icon } from './Icon'
 import { PageHeader } from './PageHeader'
 import { Progress } from './Progress'
-import { STATUSES, type Project, type ProjectSummary } from './projectTypes'
+import { meetingText, STATUSES, type Project, type ProjectSummary } from './projectTypes'
 import { card, errorText, field, primaryButton, quietText } from './ui'
 
+const TEXTS = {
+  project: {
+    title: 'Projects',
+    subtitle: 'Things you are building',
+    placeholder: 'New project, such as Hand-controlled drone',
+    empty: 'No projects yet. What do you want to build?',
+  },
+  class: {
+    title: 'Classes',
+    subtitle: 'What you are studying',
+    placeholder: 'New class, such as Linear Algebra',
+    empty: 'No classes yet. What are you taking?',
+  },
+}
+
 type Props = {
+  kind: 'project' | 'class'
   projects?: ProjectSummary[]
   loadError: string
   reload: () => void
   onOpen: (id: string) => void
 }
 
-export function Projects({ projects, loadError, reload, onOpen }: Props) {
+export function Projects({ kind, projects, loadError, reload, onOpen }: Props) {
+  const texts = TEXTS[kind]
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -24,7 +41,7 @@ export function Projects({ projects, loadError, reload, onOpen }: Props) {
     setBusy(true)
     setError('')
     try {
-      const project = await api<Project>('POST', '/projects', { name })
+      const project = await api<Project>('POST', '/projects', kind === 'class' ? { name, kind, icon: '📚' } : { name })
       reload()
       onOpen(project.id)
     } catch (e) {
@@ -35,13 +52,13 @@ export function Projects({ projects, loadError, reload, onOpen }: Props) {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <PageHeader title="Projects" subtitle="Things you are building" />
+      <PageHeader title={texts.title} subtitle={texts.subtitle} />
 
       <form onSubmit={create} className="mt-5 flex max-w-xl gap-2">
         <input
           name="name"
-          aria-label="Name of the new project"
-          placeholder="New project, such as Hand-controlled drone"
+          aria-label={`Name of the new ${kind}`}
+          placeholder={texts.placeholder}
           required
           pattern=".*\S.*"
           title="Enter a name"
@@ -57,15 +74,18 @@ export function Projects({ projects, loadError, reload, onOpen }: Props) {
         <p role="alert" className={`mt-4 ${errorText}`}>
           {error || loadError}{' '}
           <button className="underline" onClick={reload}>
-            Reload projects
+            Reload
           </button>
         </p>
       )}
       {!projects && !loadError && <p className={`mt-6 animate-late text-sm ${quietText}`}>Loading…</p>}
       {projects?.length === 0 && (
         <div className={`mt-16 flex animate-rise flex-col items-center gap-3 text-sm ${quietText}`}>
-          <Icon name="projects" className="size-12 text-neutral-300 dark:text-neutral-600" />
-          <p>No projects yet. What do you want to build?</p>
+          <Icon
+            name={kind === 'class' ? 'classes' : 'projects'}
+            className="size-12 text-neutral-300 dark:text-neutral-600"
+          />
+          <p>{texts.empty}</p>
         </div>
       )}
 
@@ -87,7 +107,14 @@ export function Projects({ projects, loadError, reload, onOpen }: Props) {
                 <span className={`rounded px-1.5 py-0.5 font-medium ${STATUSES[project.status].color}`}>
                   {STATUSES[project.status].label}
                 </span>
-                {project.deadline && <span className={quietText}>Due {formatDate(project.deadline)}</span>}
+                {kind === 'project' && project.deadline && (
+                  <span className={quietText}>Due {formatDate(project.deadline)}</span>
+                )}
+                {project.meeting_days.length > 0 && (
+                  <span className={quietText}>
+                    {project.meeting_days.map((day) => WEEKDAYS[day]!.slice(0, 3)).join(', ')} {meetingText(project)}
+                  </span>
+                )}
               </span>
               <span className="mt-auto w-full pt-3">
                 <Progress project={project} />

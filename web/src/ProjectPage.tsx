@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState, type SubmitEvent } fr
 import { api, message } from './api'
 import { BuildLog } from './BuildLog'
 import { Icon } from './Icon'
-import { InlineDate, InlineText, StatusSelect } from './inline'
+import { DayButtons, InlineDate, InlineText, StatusSelect } from './inline'
 import { Parts } from './Parts'
 import { Progress } from './Progress'
 import { STATUSES, type LogEntry, type Milestone, type Part, type Project, type ProjectSummary } from './projectTypes'
@@ -104,10 +104,11 @@ export function ProjectPage({ id, summary, allTags, onChanged, onDeleted }: Prop
     <p role="alert" className={`mt-4 ${errorText}`}>
       {error}{' '}
       <button className="underline" onClick={() => void load()}>
-        Reload project
+        Reload page
       </button>
     </p>
   )
+  const isClass = project?.kind === 'class'
   if (!project) return problem || <p className={`animate-late text-sm ${quietText}`}>Loading…</p>
 
   return (
@@ -139,7 +140,7 @@ export function ProjectPage({ id, summary, allTags, onChanged, onDeleted }: Prop
 
       <h1 className="mt-3">
         <InlineText
-          label="Project name"
+          label={isClass ? 'Class name' : 'Project name'}
           value={project.name}
           required
           maxLength={200}
@@ -150,7 +151,7 @@ export function ProjectPage({ id, summary, allTags, onChanged, onDeleted }: Prop
       <InlineText
         label="Short description"
         value={project.summary}
-        placeholder="What are you building, and why?"
+        placeholder={isClass ? 'Course code, teacher, office hours…' : 'What are you building, and why?'}
         maxLength={500}
         onSave={(text) => void update({ summary: text })}
         className={`mt-1 w-full py-1 ${quietText}`}
@@ -167,9 +168,48 @@ export function ProjectPage({ id, summary, allTags, onChanged, onDeleted }: Prop
             onChange={(status) => void update({ status })}
           />
         </dd>
-        <dt className={quietText}>Deadline</dt>
+        {isClass && (
+          <>
+            <dt className={quietText}>Meets on</dt>
+            <dd role="group" aria-label="Meeting days" className="flex flex-wrap gap-1">
+              <DayButtons days={project.meeting_days} onChange={(meeting_days) => void update({ meeting_days })} />
+            </dd>
+            <dt className={quietText}>Time</dt>
+            <dd className="-ml-1.5 flex items-center gap-1">
+              {(['starts_at', 'ends_at'] as const).map((field) => (
+                <input
+                  key={`${field} ${project[field]}`}
+                  type="time"
+                  aria-label={field === 'starts_at' ? 'Starts at' : 'Ends at'}
+                  defaultValue={project[field]?.slice(0, 5) ?? ''}
+                  onBlur={(e) => {
+                    const time = e.target.value || null
+                    if (time !== (project[field]?.slice(0, 5) ?? null)) void update({ [field]: time })
+                  }}
+                  className="rounded-md bg-transparent px-1.5 py-0.5 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                />
+              ))}
+            </dd>
+            <dt className={quietText}>Location</dt>
+            <dd className="-ml-1.5">
+              <InlineText
+                label="Location"
+                value={project.location}
+                placeholder="Building and room"
+                maxLength={200}
+                onSave={(location) => void update({ location })}
+                className="w-full py-0.5"
+              />
+            </dd>
+          </>
+        )}
+        <dt className={quietText}>{isClass ? 'Last day' : 'Deadline'}</dt>
         <dd className="-ml-1.5">
-          <InlineDate label="Deadline" value={project.deadline} onSave={(deadline) => void update({ deadline })} />
+          <InlineDate
+            label={isClass ? 'Last day' : 'Deadline'}
+            value={project.deadline}
+            onSave={(deadline) => void update({ deadline })}
+          />
         </dd>
         <dt className={quietText}>Progress</dt>
         <dd className="max-w-64">
@@ -177,7 +217,7 @@ export function ProjectPage({ id, summary, allTags, onChanged, onDeleted }: Prop
         </dd>
       </dl>
 
-      <h2 className={heading}>Milestones</h2>
+      <h2 className={heading}>{isClass ? 'Exams and deadlines' : 'Milestones'}</h2>
       <ul>
         {project.milestones.map((milestone) => (
           <li
@@ -226,8 +266,10 @@ export function ProjectPage({ id, summary, allTags, onChanged, onDeleted }: Prop
       <form onSubmit={addMilestone} className="mt-1 flex gap-2 px-1.5">
         <input
           name="title"
-          aria-label="New milestone"
-          placeholder="Add a milestone, such as First stable hover"
+          aria-label={isClass ? 'New exam or deadline' : 'New milestone'}
+          placeholder={
+            isClass ? 'Add an exam or deadline, such as Midterm' : 'Add a milestone, such as First stable hover'
+          }
           required
           pattern=".*\S.*"
           title="Enter a title"
@@ -237,7 +279,7 @@ export function ProjectPage({ id, summary, allTags, onChanged, onDeleted }: Prop
         <button className={quietButton}>Add</button>
       </form>
 
-      <h2 className={heading}>Tasks</h2>
+      <h2 className={heading}>{isClass ? 'Assignments and tasks' : 'Tasks'}</h2>
       <Tasks
         view="all"
         project={project}
@@ -248,27 +290,40 @@ export function ProjectPage({ id, summary, allTags, onChanged, onDeleted }: Prop
         onLoaded={onChanged}
       />
 
-      <h2 className={heading}>Parts</h2>
-      <Parts projectId={id} parts={project.parts} run={run} onChange={changeParts} />
+      {!isClass && (
+        <>
+          <h2 className={heading}>Parts</h2>
+          <Parts projectId={id} parts={project.parts} run={run} onChange={changeParts} />
+        </>
+      )}
 
       <h2 className={heading}>Notes</h2>
       <Suspense fallback={<p className={`px-1.5 text-sm ${quietText}`}>Loading…</p>}>
         <NotesEditor initial={project.notes} onSave={saveNotes} />
       </Suspense>
 
-      <h2 className={heading}>Build log</h2>
-      <BuildLog projectId={id} entries={project.log_entries} run={run} onChange={changeLog} />
+      {!isClass && (
+        <>
+          <h2 className={heading}>Build log</h2>
+          <BuildLog projectId={id} entries={project.log_entries} run={run} onChange={changeLog} />
+        </>
+      )}
 
       <div className="mt-16 border-t border-neutral-200 pt-4 text-sm dark:border-neutral-800">
         {deleting ? (
           <div className="flex animate-rise flex-wrap items-center gap-2">
-            <p>Delete this project, with its milestones, parts, notes and build log? Its tasks stay in All tasks.</p>
+            <p>
+              {isClass
+                ? 'Delete this class, with its deadlines and notes?'
+                : 'Delete this project, with its milestones, parts, notes and build log?'}{' '}
+              Its tasks stay in All tasks.
+            </p>
             <button
               autoFocus
               onClick={() => void run(() => api('DELETE', `/projects/${id}`)).then((deleted) => deleted && onDeleted())}
               className={`${primaryButton} bg-red-700 hover:bg-red-800`}
             >
-              Delete project
+              Delete {project.kind}
             </button>
             <button onClick={() => setDeleting(false)} className={quietButton}>
               Cancel
@@ -276,7 +331,7 @@ export function ProjectPage({ id, summary, allTags, onChanged, onDeleted }: Prop
           </div>
         ) : (
           <button onClick={() => setDeleting(true)} className={`${quietButton} ${quietText}`}>
-            Delete project…
+            Delete {project.kind}…
           </button>
         )}
       </div>

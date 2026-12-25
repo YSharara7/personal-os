@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type SubmitEvent } from 'react'
 import { formatDue, isoDate, REPEATS, type Repeat } from './dates'
-import type { Milestone, ProjectSummary } from './projectTypes'
+import type { Project, ProjectSummary } from './projectTypes'
 import { nextDateFor, readTypedDate } from './typedDate'
 import { Icon } from './Icon'
 import { card, field, primaryButton, quietButton } from './ui'
@@ -26,7 +26,7 @@ type Props = {
   allTags: string[]
   projects: ProjectSummary[]
   /** Given on a project's page: tasks then stay in that project. */
-  project?: { id: string; milestones: Milestone[] }
+  project?: Pick<Project, 'id' | 'kind' | 'milestones'>
   busy: boolean
   /** False when saving failed; the form then keeps what was typed. */
   onSave: (fields: TaskFields) => Promise<boolean>
@@ -175,11 +175,11 @@ export function TaskForm({ label, submitLabel, initial, allTags, projects, proje
         {!project && projects.length > 0 && (
           <select
             name="project_id"
-            aria-label="Project"
+            aria-label="Project or class"
             defaultValue={initial?.project_id ?? ''}
             className={`max-w-48 ${field}`}
           >
-            <option value="">No project</option>
+            <option value="">No project or class</option>
             {projects.map(({ id, icon, name }) => (
               <option key={id} value={id}>
                 {icon} {name}
@@ -190,11 +190,11 @@ export function TaskForm({ label, submitLabel, initial, allTags, projects, proje
         {project && project.milestones.length > 0 && (
           <select
             name="milestone_id"
-            aria-label="Milestone"
+            aria-label={project.kind === 'class' ? 'Exam or deadline' : 'Milestone'}
             defaultValue={initial?.milestone_id ?? ''}
             className={`max-w-48 ${field}`}
           >
-            <option value="">No milestone</option>
+            <option value="">{project.kind === 'class' ? 'No exam or deadline' : 'No milestone'}</option>
             {project.milestones.map(({ id, title }) => (
               <option key={id} value={id}>
                 {title}

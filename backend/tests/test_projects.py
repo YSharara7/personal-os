@@ -161,3 +161,23 @@ def test_next_milestone_is_the_open_one_due_first(client):
     assert following() == "Later"
     client.patch(f"/api/v1/milestones/{ids['Later']}", json={"completed": True})
     assert following() == "Someday"
+
+
+def test_classes_have_a_schedule(client):
+    assert add(client, PROJECTS, name="Drone")["kind"] == "project"
+    course = add(client, PROJECTS, name="Controls", kind="class")
+    assert (course["kind"], course["status"], course["meeting_days"], course["location"]) == ("class", "active", [], "")
+    url = f"{PROJECTS}/{course['id']}"
+    schedule = {"meeting_days": [2, 0, 2], "starts_at": "10:00", "ends_at": "10:50", "location": " Room 101 "}
+    assert client.patch(url, json=schedule).status_code == 200
+    listed = client.get(PROJECTS).json()[0]
+    assert (listed["meeting_days"], listed["starts_at"], listed["ends_at"], listed["location"]) == (
+        [0, 2],
+        "10:00:00",
+        "10:50:00",
+        "Room 101",
+    )
+    cleared = client.patch(url, json={"starts_at": None, "meeting_days": []}).json()
+    assert (cleared["starts_at"], cleared["ends_at"], cleared["meeting_days"]) == (None, "10:50:00", [])
+    for bad in ({"meeting_days": [7]}, {"starts_at": "25:00"}, {"kind": "class"}):
+        assert client.patch(url, json=bad).status_code == 422

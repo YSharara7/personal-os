@@ -11,7 +11,7 @@ import type { ProjectSummary } from './projectTypes'
 import { Tasks, VIEWS, type View } from './Tasks'
 import { animate } from './ui'
 
-type Page = 'home' | View | 'calendar' | 'habits' | 'projects' | 'backups'
+type Page = 'home' | View | 'calendar' | 'habits' | 'projects' | 'classes' | 'backups'
 /** Where the user is. At most one of `tag` and `project` is set. */
 type Place = { page: Page; tag?: string; project?: string }
 type Tag = { name: string; open_tasks: number }
@@ -99,8 +99,12 @@ export function App() {
     )
   }
 
+  const openProject = (id: string) =>
+    setPlace({ page: projects?.find((p) => p.id === id)?.kind === 'class' ? 'classes' : 'projects', project: id })
   const area: Area =
-    page === 'calendar' || page === 'projects' || page === 'habits' || page === 'backups' ? page : 'tasks'
+    page === 'calendar' || page === 'classes' || page === 'projects' || page === 'habits' || page === 'backups'
+      ? page
+      : 'tasks'
 
   return (
     <div className="flex h-screen bg-white text-neutral-900 dark:bg-neutral-900 dark:text-neutral-100">
@@ -146,14 +150,19 @@ export function App() {
               )}
             </>
           )}
-          {area === 'projects' && (
+          {(area === 'projects' || area === 'classes') && (
             <>
-              {navItem({ page: 'projects' }, 'Projects', <Icon name="projects" className="size-4.5" />)}
+              {navItem(
+                { page: area },
+                area === 'classes' ? 'Classes' : 'Projects',
+                <Icon name={area} className="size-4.5" />,
+              )}
               {projects
-                ?.filter(({ id, status }) => status !== 'done' || id === project)
+                ?.filter(({ kind }) => kind === (area === 'classes' ? 'class' : 'project'))
+                .filter(({ id, status }) => status !== 'done' || id === project)
                 .map(({ id, name, icon }) =>
                   navItem(
-                    { page: 'projects', project: id },
+                    { page: area, project: id },
                     name,
                     <span aria-hidden className="ml-3 w-4.5 text-center">
                       {icon}
@@ -177,26 +186,28 @@ export function App() {
             allTags={tags.map((t) => t.name)}
             projects={projects ?? []}
             onNavigate={(next) => setPlace({ page: next })}
-            onOpenProject={(id) => setPlace({ page: 'projects', project: id })}
+            onOpenProject={openProject}
             onLoaded={loadCounts}
           />
         ) : page === 'habits' ? (
           <Habits />
-        ) : page === 'projects' && project ? (
+        ) : (page === 'projects' || page === 'classes') && project ? (
           <ProjectPage
             key={project}
             id={project}
             summary={projects?.find((p) => p.id === project)}
             allTags={tags.map((t) => t.name)}
             onChanged={loadCounts}
-            onDeleted={() => setPlace({ page: 'projects' })}
+            onDeleted={() => setPlace({ page })}
           />
-        ) : page === 'projects' ? (
+        ) : page === 'projects' || page === 'classes' ? (
           <Projects
-            projects={projects}
+            key={page}
+            kind={page === 'classes' ? 'class' : 'project'}
+            projects={projects?.filter(({ kind }) => kind === (page === 'classes' ? 'class' : 'project'))}
             loadError={projectsError}
             reload={loadCounts}
-            onOpen={(id) => setPlace({ page: 'projects', project: id })}
+            onOpen={(id) => setPlace({ page, project: id })}
           />
         ) : (
           <Tasks
@@ -205,7 +216,7 @@ export function App() {
             allTags={tags.map((t) => t.name)}
             projects={projects ?? []}
             onNavigate={(next) => setPlace({ page: next })}
-            onOpenProject={(id) => setPlace({ page: 'projects', project: id })}
+            onOpenProject={openProject}
             onLoaded={loadCounts}
           />
         )}

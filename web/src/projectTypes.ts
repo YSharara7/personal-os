@@ -1,3 +1,5 @@
+import { formatTime, isoDate, weekday } from './dates'
+
 export const STATUSES = {
   planning: { label: 'Planning', color: 'bg-neutral-200 text-neutral-800 dark:bg-neutral-700 dark:text-neutral-200' },
   active: { label: 'In progress', color: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200' },
@@ -10,8 +12,15 @@ export type ProjectSummary = {
   name: string
   icon: string
   summary: string
+  /** A class is a course: it has a schedule instead of parts and a build log. */
+  kind: 'project' | 'class'
   status: keyof typeof STATUSES
+  /** For a class, its last day. */
   deadline: string | null
+  meeting_days: number[]
+  starts_at: string | null
+  ends_at: string | null
+  location: string
   open_tasks: number
   done_tasks: number
   /** The open one due first. */
@@ -39,3 +48,27 @@ export type Project = ProjectSummary & {
   parts: Part[]
   log_entries: LogEntry[]
 }
+
+/** The classes that meet on a day, earliest first. */
+export const classesOn = (projects: ProjectSummary[], date: Date) =>
+  projects
+    .filter(
+      ({ kind, status, meeting_days, deadline }) =>
+        kind === 'class' &&
+        status === 'active' &&
+        meeting_days.includes(weekday(date)) &&
+        (!deadline || isoDate(date) <= deadline),
+    )
+    .sort((a, b) => (a.starts_at ?? '').localeCompare(b.starts_at ?? ''))
+
+/** Such as "10:00 AM – 10:50 AM · Room 101". */
+export const meetingText = ({ starts_at, ends_at, location }: ProjectSummary) =>
+  [
+    [starts_at, ends_at]
+      .filter((time) => time !== null)
+      .map(formatTime)
+      .join(' – '),
+    location,
+  ]
+    .filter(Boolean)
+    .join(' · ')

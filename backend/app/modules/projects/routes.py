@@ -63,7 +63,7 @@ def list_projects(db: Db):
 
 @router.post("", response_model=ProjectDetail, status_code=201)
 def create_project(body: ProjectCreate, db: Db):
-    project = Project(**body.model_dump(), summary="", status="planning", notes=[])
+    project = Project(**body.model_dump(), summary="", status="active" if body.kind == "class" else "planning", notes=[])
     db.add(project)
     db.commit()
     return detail(db, project)
@@ -77,8 +77,8 @@ def read_project(project: FoundProject, db: Db):
 @router.patch("/{project_id}", response_model=ProjectDetail)
 def update_project(body: ProjectUpdate, project: FoundProject, db: Db):
     for field, value in body.model_dump(exclude_unset=True).items():
-        # Only the deadline can be cleared.
-        if value is not None or field == "deadline":
+        # Only dates and times can be cleared.
+        if value is not None or field in ("deadline", "starts_at", "ends_at"):
             setattr(project, field, value)
     db.commit()
     return detail(db, project)

@@ -1,8 +1,8 @@
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Icon = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=16)]
@@ -15,12 +15,18 @@ PartStatus = Literal["needed", "ordered", "here"]
 LogText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20_000)]
 Status = Literal["planning", "active", "paused", "done"]
 
+Kind = Literal["project", "class"]
+Weekday = Annotated[int, Field(ge=0, le=6)]
+MeetingDays = Annotated[list[Weekday], AfterValidator(lambda days: sorted(set(days)))]
+Location = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
+
 
 class ProjectCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: Name
     icon: Icon = "📁"
+    kind: Kind = "project"
 
 
 class ProjectUpdate(BaseModel):
@@ -31,6 +37,10 @@ class ProjectUpdate(BaseModel):
     summary: Summary | None = None
     status: Status | None = None
     deadline: date | None = None
+    meeting_days: MeetingDays | None = None
+    starts_at: time | None = None
+    ends_at: time | None = None
+    location: Location | None = None
     notes: list[dict[str, Any]] | None = None
 
 
@@ -119,8 +129,13 @@ class ProjectOut(BaseModel):
     name: str
     icon: str
     summary: str
+    kind: Kind
     status: Status
     deadline: date | None
+    meeting_days: list[int]
+    starts_at: time | None
+    ends_at: time | None
+    location: str
     open_tasks: int = 0
     done_tasks: int = 0
     next_milestone: MilestoneOut | None

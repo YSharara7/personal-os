@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { api, message } from './api'
-import { addDays, isoDate } from './dates'
+import { addDays, formatTime, isoDate } from './dates'
 import { PageHeader } from './PageHeader'
-import type { ProjectSummary } from './projectTypes'
+import { classesOn, meetingText, type ProjectSummary } from './projectTypes'
 import { PRIORITY_COLORS, Tasks, type Task, type View } from './Tasks'
 import { card, errorText, quietButton, quietText } from './ui'
 
@@ -11,8 +11,6 @@ const TASKS_PER_DAY = 3
 
 const firstOfMonth = (date: Date) => new Date(date.getFullYear(), date.getMonth(), 1)
 const longDate = (date: Date) => date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
-const shortTime = (time: string) =>
-  new Date(`2000-01-01T${time}`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 
 type Props = {
   allTags: string[]
@@ -166,7 +164,7 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
                       className={`size-1.5 shrink-0 rounded-full bg-current ${task.priority ? PRIORITY_COLORS[task.priority] : 'text-neutral-400'}`}
                     />
                     <span className="truncate">
-                      {task.due_time && `${shortTime(task.due_time)} `}
+                      {task.due_time && `${formatTime(task.due_time)} `}
                       {task.title}
                     </span>
                   </button>
@@ -182,6 +180,17 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
 
       <section ref={dayList} aria-label="Chosen day" className="mt-6">
         <h2 className="px-2 pb-1 text-lg font-semibold">{longDate(new Date(`${selected}T00:00`))}</h2>
+        {classesOn(taskProps.projects, new Date(`${selected}T00:00`)).map((course) => (
+          <button
+            key={course.id}
+            onClick={() => taskProps.onOpenProject(course.id)}
+            className="flex w-full animate-rise cursor-pointer items-baseline gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-800"
+          >
+            <span aria-hidden>{course.icon}</span>
+            <span className="truncate font-medium">{course.name}</span>
+            <span className={quietText}>{meetingText(course)}</span>
+          </button>
+        ))}
         <Tasks
           key={`${selected} ${openTask ?? ''}`}
           {...taskProps}

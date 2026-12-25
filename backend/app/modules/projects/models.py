@@ -1,5 +1,5 @@
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, time
 
 from sqlalchemy import JSON, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -53,11 +53,18 @@ class LogEntry(Base):
 class Project(Base):
     __tablename__ = "projects"
 
+    # "project", or "class" for a course. Both have a page, tasks, milestones and notes.
+    kind: Mapped[str]
     name: Mapped[str]
     icon: Mapped[str]
     summary: Mapped[str]
     status: Mapped[str]
     deadline: Mapped[date | None]
+    # When and where a class meets. Weekdays go from 0 (Monday) to 6 (Sunday).
+    meeting_days: Mapped[list[int]] = mapped_column(JSON, default=list)
+    starts_at: Mapped[time | None]
+    ends_at: Mapped[time | None]
+    location: Mapped[str] = mapped_column(default="")
     # The page's text, as the interface's editor (BlockNote) stores it: a list of blocks.
     notes: Mapped[list] = mapped_column(JSON)
 

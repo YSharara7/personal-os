@@ -10,6 +10,13 @@ export const REPEATS = {
 }
 export type Repeat = keyof typeof REPEATS
 
+export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+/** From 0 (Monday) to 6 (Sunday), like the API. */
+export const weekday = (date: Date) => (date.getDay() + 6) % 7
+
+export const formatTime = (time: string) =>
+  new Date(`2000-01-01T${time}`).toLocaleTimeString(undefined, { timeStyle: 'short' })
+
 export function addDays(date: Date, days: number) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
 }
@@ -29,5 +36,5 @@ export function formatDate(due: string) {
 
 export function formatDue(due: string, time: string | null) {
   if (!time) return formatDate(due)
-  return `${formatDate(due)}, ${new Date(`${due}T${time}`).toLocaleTimeString(undefined, { timeStyle: 'short' })}`
+  return `${formatDate(due)}, ${formatTime(time)}`
 }

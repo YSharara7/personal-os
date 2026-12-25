@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState, type CSSProperties, type SubmitEvent } from 'react'
 import { api, message } from './api'
-import { addDays, isoDate } from './dates'
+import { addDays, isoDate, weekday } from './dates'
 import { Icon } from './Icon'
-import { InlineText } from './inline'
+import { DayButtons, InlineText } from './inline'
 import { PageHeader } from './PageHeader'
 import { animate, card, errorText, field, primaryButton, quietButton, quietText } from './ui'
 
@@ -28,8 +28,6 @@ export type Habit = {
   done_on: string[]
 }
 
-const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-const weekday = (date: Date) => (date.getDay() + 6) % 7
 const longDate = (date: Date) => date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
 
 /** The API sends this many weeks. */
@@ -340,24 +338,7 @@ export function Habits() {
                 <div className="mt-4 flex animate-rise flex-col gap-3 border-t border-neutral-200 pt-3 text-sm dark:border-neutral-700">
                   <div role="group" aria-label="Planned days" className="flex flex-wrap items-center gap-1">
                     <span className={`w-14 ${quietText}`}>Days</span>
-                    {WEEKDAYS.map((name, day) => {
-                      const on = habit.days.includes(day)
-                      return (
-                        <button
-                          key={name}
-                          aria-pressed={on}
-                          aria-label={name}
-                          // A habit needs at least one day.
-                          disabled={on && habit.days.length === 1}
-                          onClick={() =>
-                            update(habit, { days: on ? habit.days.filter((d) => d !== day) : [...habit.days, day] })
-                          }
-                          className="cursor-pointer rounded-md border border-neutral-300 px-2 py-0.5 text-xs transition-colors aria-pressed:border-blue-600 aria-pressed:bg-blue-100 aria-pressed:text-blue-800 dark:border-neutral-600 dark:aria-pressed:bg-blue-950 dark:aria-pressed:text-blue-200"
-                        >
-                          {name.slice(0, 3)}
-                        </button>
-                      )
-                    })}
+                    <DayButtons days={habit.days} required onChange={(days) => update(habit, { days })} />
                   </div>
                   <div role="group" aria-label="Color" className="flex flex-wrap items-center gap-2">
                     <span className={`w-13 ${quietText}`}>Color</span>

@@ -41,7 +41,9 @@ Data principles, schema and migration rules.
 |---|---|---|
 | `name`, `icon`, `summary` | text | `icon` is an emoji; `summary` may be empty |
 | `status` | text | `planning`, `active`, `paused` or `done`, checked by the API |
-| `deadline` | date, nullable | |
+| `deadline` | date, nullable | For a class, its last day |
+| `kind` | text | `project` or `class` |
+| `meeting_days`, `starts_at`, `ends_at`, `location` | JSON list, times, text | When and where a class meets. Weekdays are numbers, 0 is Monday |
 | `notes` | JSON | The page's text as a list of BlockNote blocks |
 
 Progress is not stored: it is counted from the project's tasks.

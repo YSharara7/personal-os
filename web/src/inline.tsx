@@ -1,4 +1,5 @@
 import type { KeyboardEvent } from 'react'
+import { WEEKDAYS } from './dates'
 
 type TextProps = {
   label: string
@@ -91,4 +92,29 @@ export function StatusSelect<T extends string>({ label, value, options, onChange
       ))}
     </select>
   )
+}
+
+type DaysProps = {
+  days: number[]
+  /** Keeps at least one day on. */
+  required?: boolean
+  onChange: (days: number[]) => void
+}
+
+export function DayButtons({ days, required, onChange }: DaysProps) {
+  return WEEKDAYS.map((name, day) => {
+    const on = days.includes(day)
+    return (
+      <button
+        key={name}
+        aria-pressed={on}
+        aria-label={name}
+        disabled={required && on && days.length === 1}
+        onClick={() => onChange(on ? days.filter((d) => d !== day) : [...days, day])}
+        className="cursor-pointer rounded-md border border-neutral-300 px-2 py-0.5 text-xs transition-colors aria-pressed:border-blue-600 aria-pressed:bg-blue-100 aria-pressed:text-blue-800 dark:border-neutral-600 dark:aria-pressed:bg-blue-950 dark:aria-pressed:text-blue-200"
+      >
+        {name.slice(0, 3)}
+      </button>
+    )
+  })
 }

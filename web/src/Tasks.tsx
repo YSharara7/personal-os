@@ -4,7 +4,7 @@ import { formatDue, isoDate, REPEATS } from './dates'
 import { Icon } from './Icon'
 import { PageHeader } from './PageHeader'
 import { SubtaskInput } from './SubtaskInput'
-import type { Milestone, ProjectSummary } from './projectTypes'
+import type { Project, ProjectSummary } from './projectTypes'
 import { PRIORITIES, TaskForm, type TaskFields } from './TaskForm'
 import { animate, errorText, quietText } from './ui'
 
@@ -44,7 +44,7 @@ type Props = {
   allTags: string[]
   projects: ProjectSummary[]
   /** Shows only this project's tasks, by milestone, as a part of its page. */
-  project?: { id: string; milestones: Milestone[] }
+  project?: Pick<Project, 'id' | 'kind' | 'milestones'>
   /** Shows only tasks due on this date, as a part of the calendar. */
   day?: string
   /** The task whose form is open at first. */
