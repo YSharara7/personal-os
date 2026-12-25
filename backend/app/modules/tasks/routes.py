@@ -1,4 +1,5 @@
 import uuid
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -7,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_session, utcnow
 from app.modules.tasks.models import Task
-from app.modules.tasks.schemas import TaskCreate, TaskOut, TaskUpdate
+from app.modules.tasks.schemas import TaskCreate, TaskOut, TaskUpdate, View
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 Db = Annotated[Session, Depends(get_session)]
@@ -26,17 +27,36 @@ FoundTask = Annotated[Task, Depends(get_task)]
 @router.get("", response_model=list[TaskOut])
 def list_tasks(
     db: Db,
+    view: View | None = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
-    """Open tasks first, then newest first."""
-    order = (Task.completed_at.is_not(None), Task.created_at.desc(), Task.id)
-    return db.scalars(select(Task).order_by(*order).limit(limit).offset(offset)).all()
+    """Open tasks first, by due date, highest priority, then newest. Then completed ones, latest first."""
+    # The server runs on the user's laptop, so its local date is the user's date.
+    today = date.today()
+    is_open = Task.completed_at.is_(None)
+    filters = {
+        None: (),
+        "today": (is_open, Task.due_on == today),
+        "upcoming": (is_open, Task.due_on > today),
+        "overdue": (is_open, Task.due_on < today),
+        "completed": (Task.completed_at.is_not(None),),
+    }
+    order = (
+        Task.completed_at.is_not(None),
+        Task.completed_at.desc(),
+        Task.due_on.asc().nulls_last(),
+        Task.priority.desc().nulls_last(),
+        Task.created_at.desc(),
+        Task.id,
+    )
+    query = select(Task).where(*filters[view]).order_by(*order)
+    return db.scalars(query.limit(limit).offset(offset)).all()
 
 
 @router.post("", response_model=TaskOut, status_code=201)
 def create_task(body: TaskCreate, db: Db):
-    task = Task(title=body.title)
+    task = Task(**body.model_dump())
     db.add(task)
     db.commit()
     return task
@@ -50,6 +70,9 @@ def update_task(body: TaskUpdate, task: FoundTask, db: Db):
         task.completed_at = None
     elif body.completed and task.completed_at is None:
         task.completed_at = utcnow()
+    # Null clears these two, so only a field that was sent counts.
+    for field in body.model_fields_set & {"due_on", "priority"}:
+        setattr(task, field, getattr(body, field))
     db.commit()
     return task
 

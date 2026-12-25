@@ -1,11 +1,14 @@
 import uuid
+from datetime import date, timedelta
 
 import pytest
+from alembic import command
 from alembic.autogenerate import compare_metadata
+from alembic.config import Config
 from alembic.migration import MigrationContext
 from fastapi.testclient import TestClient
 
-from app.core.db import Base
+from app.core.db import ROOT, Base, make_engine
 from app.main import create_app
 
 TASKS = "/api/v1/tasks"
@@ -65,10 +68,71 @@ def test_open_tasks_come_first_and_lists_are_paged(client):
     assert client.get(TASKS, params={"limit": 501}).status_code == 422
 
 
-@pytest.mark.parametrize("body", [{}, {"title": "   "}, {"title": "x" * 501}, {"title": "a", "nope": 1}])
+@pytest.mark.parametrize(
+    "body",
+    [
+        {},
+        {"title": "   "},
+        {"title": "x" * 501},
+        {"title": "a", "nope": 1},
+        {"title": "a", "due_on": "tomorrow"},
+        {"title": "a", "priority": 0},
+        {"title": "a", "priority": 4},
+    ],
+)
 def test_bad_input_is_rejected(client, body):
     assert client.post(TASKS, json=body).status_code == 422
     assert client.get(TASKS).json() == []
+
+
+def test_views_split_tasks_by_due_date(client):
+    today = date.today()
+    for title, days in [("late", -1), ("now", 0), ("soon", 1), ("done late", -1), ("someday", None)]:
+        due = None if days is None else str(today + timedelta(days=days))
+        task = client.post(TASKS, json={"title": title, "due_on": due}).json()
+        if title == "done late":
+            client.patch(f"{TASKS}/{task['id']}", json={"completed": True})
+
+    def titles(**params):
+        return [t["title"] for t in client.get(TASKS, params=params).json()]
+
+    assert titles(view="overdue") == ["late"]
+    assert titles(view="today") == ["now"]
+    assert titles(view="upcoming") == ["soon"]
+    assert titles(view="completed") == ["done late"]
+    assert titles() == ["late", "now", "soon", "someday", "done late"]
+    assert client.get(TASKS, params={"view": "nope"}).status_code == 422
+
+
+def test_higher_priority_comes_first_on_the_same_day(client):
+    for title, priority in [("high", 3), ("low", 1), ("none", None), ("medium", 2)]:
+        client.post(TASKS, json={"title": title, "due_on": "2026-01-01", "priority": priority})
+    assert [t["title"] for t in client.get(TASKS).json()] == ["high", "medium", "low", "none"]
+
+
+def test_due_date_and_priority_change_only_when_sent(client):
+    body = {"title": "A", "due_on": "2026-01-01", "priority": 2}
+    url = f"{TASKS}/{client.post(TASKS, json=body).json()['id']}"
+    kept = client.patch(url, json={"title": "B"}).json()
+    assert (kept["due_on"], kept["priority"]) == ("2026-01-01", 2)
+    cleared = client.patch(url, json={"due_on": None, "priority": None}).json()
+    assert (cleared["title"], cleared["due_on"], cleared["priority"]) == ("B", None, None)
+
+
+def test_upgrading_keeps_existing_tasks(tmp_path, monkeypatch):
+    monkeypatch.setenv("PERSONALOS_DATA_DIR", str(tmp_path))
+    engine = make_engine()
+    config = Config()
+    config.set_main_option("script_location", str(ROOT / "migrations"))
+    config.attributes["engine"] = engine
+    command.upgrade(config, "0001")
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "INSERT INTO tasks (id, title, created_at, updated_at) VALUES (?, 'Old', ?, ?)",
+            (uuid.uuid4().hex, "2026-01-01 00:00:00.000000", "2026-01-01 00:00:00.000000"),
+        )
+    [task] = open_app().get(TASKS).json()
+    assert (task["title"], task["due_on"], task["priority"]) == ("Old", None, None)
 
 
 def test_migrations_match_the_models(client):
