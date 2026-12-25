@@ -7,6 +7,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.db import get_session, utcnow
+from app.modules.projects.models import Milestone, Project
 from app.modules.tasks.models import Tag, Task, task_tags
 from app.modules.tasks.schemas import (
     SubtaskCreate,
@@ -37,6 +38,17 @@ FoundTask = Annotated[Task, Depends(get_task)]
 def check_due_time(task: Task) -> None:
     if task.due_time is not None and task.due_on is None:
         raise HTTPException(400, "A due time needs a due date")
+
+
+def check_project(db: Session, task: Task) -> None:
+    # Without this, looking up the project would first save a task that may be wrong.
+    with db.no_autoflush:
+        if task.project_id is not None and db.get(Project, task.project_id) is None:
+            raise HTTPException(400, "Project not found")
+        if task.milestone_id is not None:
+            milestone = db.get(Milestone, task.milestone_id)
+            if milestone is None or milestone.project_id != task.project_id:
+                raise HTTPException(400, "That milestone is not in the task's project")
 
 
 def find_or_make_tags(db: Session, names: list[str]) -> list[Tag]:
@@ -72,6 +84,7 @@ def list_tasks(
     db: Db,
     view: View | None = None,
     tag: str | None = None,
+    project_id: uuid.UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
@@ -89,6 +102,8 @@ def list_tasks(
     query = query.options(selectinload(Task.tags), selectinload(Task.subtasks))
     if tag is not None:
         query = query.where(Task.tags.any(Tag.name == tag))
+    if project_id is not None:
+        query = query.where(Task.project_id == project_id)
     return db.scalars(query.limit(limit).offset(offset)).all()
 
 
@@ -112,6 +127,7 @@ def count_tasks(db: Db):
 def create_task(body: TaskCreate, db: Db):
     task = Task(**body.model_dump(exclude={"tags"}), tags=find_or_make_tags(db, body.tags))
     check_due_time(task)
+    check_project(db, task)
     db.add(task)
     db.commit()
     return task
@@ -129,7 +145,7 @@ def create_subtask(body: SubtaskCreate, task: FoundTask, db: Db):
 
 @router.patch("/{task_id}", response_model=TaskOut)
 def update_task(body: TaskUpdate, task: FoundTask, db: Db):
-    if task.parent_id is not None and body.model_fields_set & {"due_on", "due_time", "priority", "tags"}:
+    if task.parent_id is not None and body.model_fields_set - {"title", "completed"}:
         raise HTTPException(400, "A subtask only has a title and can be completed")
     if body.title is not None:
         task.title = body.title
@@ -138,11 +154,14 @@ def update_task(body: TaskUpdate, task: FoundTask, db: Db):
     elif body.completed and task.completed_at is None:
         task.completed_at = utcnow()
     # Null clears these, so only a field that was sent counts.
-    for field in body.model_fields_set & {"due_on", "due_time", "priority"}:
+    if "project_id" in body.model_fields_set and body.project_id != task.project_id:
+        task.milestone_id = None
+    for field in body.model_fields_set & {"due_on", "due_time", "priority", "project_id", "milestone_id"}:
         setattr(task, field, getattr(body, field))
     if task.due_on is None and "due_time" not in body.model_fields_set:
         task.due_time = None
     check_due_time(task)
+    check_project(db, task)
     if body.tags is not None:
         task.tags = find_or_make_tags(db, body.tags)
         delete_unused_tags(db)

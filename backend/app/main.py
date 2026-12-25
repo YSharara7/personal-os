@@ -12,6 +12,8 @@ from fastapi.staticfiles import StaticFiles
 from app.core.db import make_engine, migrate
 from app.modules.backups.routes import router as backups_router
 from app.modules.backups.service import back_up_if_due
+from app.modules.projects.routes import milestones_router
+from app.modules.projects.routes import router as projects_router
 from app.modules.tasks.routes import router as tasks_router
 from app.modules.tasks.routes import tags_router
 
@@ -53,6 +55,8 @@ def create_app(token: str | None = None, web_dir: Path | None = None) -> FastAPI
     api = APIRouter(prefix="/api/v1", dependencies=[Depends(require_token)])
     api.include_router(tasks_router)
     api.include_router(tags_router)
+    api.include_router(projects_router)
+    api.include_router(milestones_router)
     api.include_router(backups_router)
     app.include_router(api)
 

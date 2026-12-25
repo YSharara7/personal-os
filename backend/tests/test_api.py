@@ -1,3 +1,4 @@
+import re
 import uuid
 from datetime import date, timedelta
 
@@ -35,7 +36,7 @@ def test_every_api_route_needs_the_token(client):
     assert paths
     for path, methods in paths.items():
         for method in methods:
-            url = path.replace("{task_id}", str(uuid.uuid4()))
+            url = re.sub(r"{\w+_id}", str(uuid.uuid4()), path)
             response = client.request(method, url, headers={"Authorization": ""})
             assert response.status_code == 401, (method, path)
 
@@ -156,7 +157,11 @@ def test_upgrading_keeps_existing_tasks(tmp_path, monkeypatch):
 def test_migrations_match_the_models(client):
     with client.app.state.engine.connect() as connection:
         differences = compare_metadata(MigrationContext.configure(connection), Base.metadata)
-        # SQLAlchemy can't read the ON DELETE of a key added with ALTER TABLE, so check parent_id by hand.
-        assert [d for d in differences if "fk" not in d[0] or d[1].column_keys != ["parent_id"]] == []
-        [key] = connection.exec_driver_sql("PRAGMA foreign_key_list(tasks)").mappings()
-        assert (key["from"], key["table"], key["to"], key["on_delete"]) == ("parent_id", "tasks", "id", "CASCADE")
+        # SQLAlchemy can't read the ON DELETE of a key added with ALTER TABLE, so check those by hand.
+        assert [d for d in differences if "fk" not in d[0] or d[1].table.name != "tasks"] == []
+        keys = connection.exec_driver_sql("PRAGMA foreign_key_list(tasks)").mappings()
+        assert {(key["from"], key["table"], key["to"], key["on_delete"]) for key in keys} == {
+            ("parent_id", "tasks", "id", "CASCADE"),
+            ("project_id", "projects", "id", "SET NULL"),
+            ("milestone_id", "milestones", "id", "SET NULL"),
+        }

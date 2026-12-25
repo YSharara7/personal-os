@@ -26,6 +26,8 @@ class TaskCreate(BaseModel):
     due_on: date | None = None
     due_time: LocalTime | None = None
     priority: Priority | None = None
+    project_id: uuid.UUID | None = None
+    milestone_id: uuid.UUID | None = None
     tags: TagNames = []
 
 
@@ -43,6 +45,8 @@ class TaskUpdate(BaseModel):
     due_on: date | None = None
     due_time: LocalTime | None = None
     priority: Priority | None = None
+    project_id: uuid.UUID | None = None
+    milestone_id: uuid.UUID | None = None
     tags: TagNames | None = None
 
 
@@ -63,6 +67,8 @@ class TaskOut(BaseModel):
     due_on: date | None
     due_time: time | None
     priority: Priority | None
+    project_id: uuid.UUID | None
+    milestone_id: uuid.UUID | None
     tags: list[Annotated[str, BeforeValidator(lambda tag: getattr(tag, "name", tag))]]
     subtasks: list[SubtaskOut]
     created_at: datetime

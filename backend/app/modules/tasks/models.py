@@ -29,7 +29,10 @@ class Task(Base):
     due_on: Mapped[date | None]
     due_time: Mapped[time | None]
     priority: Mapped[int | None]
-    # Set on subtasks only. A subtask has no subtasks, date, priority or tags of its own.
+    project_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"))
+    # Always one of the project's own milestones, checked by the API.
+    milestone_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("milestones.id", ondelete="SET NULL"))
+    # Set on subtasks only. A subtask only has a title and completed_at of its own.
     parent_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"))
 
     subtasks: Mapped[list["Task"]] = relationship(

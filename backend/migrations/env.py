@@ -1,6 +1,7 @@
 from alembic import context
 
-import app.modules.tasks.models  # noqa: F401  (registers the tables)
+import app.modules.projects.models  # noqa: F401  (registers the tables)
+import app.modules.tasks.models  # noqa: F401
 from app.core.db import Base, make_engine
 
 engine = context.config.attributes.get("engine") or make_engine()
