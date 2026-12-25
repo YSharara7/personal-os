@@ -87,3 +87,9 @@
     transition: none !important;
   }
 }
+
+/* The notes editor uses the look of the page around it. Doubled to win over its own stylesheet, which loads later. */
+.notes.notes {
+  --bn-editor-font-family: var(--font-sans);
+  --bn-editor-background: transparent;
+}

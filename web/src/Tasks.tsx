@@ -4,6 +4,7 @@ import { formatDue, isoDate } from './dates'
 import { Icon } from './Icon'
 import { PageHeader } from './PageHeader'
 import { SubtaskInput } from './SubtaskInput'
+import type { Milestone, ProjectSummary } from './projectTypes'
 import { PRIORITIES, TaskForm, type TaskFields } from './TaskForm'
 import { animate, errorText, quietText } from './ui'
 
@@ -41,7 +42,11 @@ type Props = {
   /** Shows only tasks with this tag. */
   tag?: string
   allTags: string[]
+  projects: ProjectSummary[]
+  /** Shows only this project's tasks, by milestone, as a part of its page. */
+  project?: { id: string; milestones: Milestone[] }
   onNavigate: (view: View) => void
+  onOpenProject: (id: string) => void
   onLoaded: () => void
 }
 
@@ -50,8 +55,8 @@ const rowAction =
 const deleteColor = 'hover:text-red-700 dark:hover:text-red-400'
 const doneText = 'text-neutral-500 line-through dark:text-neutral-400'
 
-export function Tasks({ view, tag, allTags, onNavigate, onLoaded }: Props) {
-  const list = `limit=500${view === 'all' ? '' : `&view=${view}`}${tag ? `&tag=${encodeURIComponent(tag)}` : ''}`
+export function Tasks({ view, tag, allTags, projects, project, onNavigate, onOpenProject, onLoaded }: Props) {
+  const list = `limit=500${view === 'all' ? '' : `&view=${view}`}${tag ? `&tag=${encodeURIComponent(tag)}` : ''}${project ? `&project_id=${project.id}` : ''}`
   const [shownList, setShownList] = useState(list)
   const [tasks, setTasks] = useState<Task[]>()
   const [version, setVersion] = useState(0)
@@ -136,6 +141,8 @@ export function Tasks({ view, tag, allTags, onNavigate, onLoaded }: Props) {
     )
   }
 
+  const grouped = project !== undefined || (view === 'all' && !tag)
+
   function subtaskRow(subtask: Subtask) {
     const done = subtask.completed_at !== null
     if (editing === subtask.id) {
@@ -185,6 +192,7 @@ export function Tasks({ view, tag, allTags, onNavigate, onLoaded }: Props) {
 
   function row(task: Task, index: number) {
     const done = task.completed_at !== null
+    const inProject = grouped ? undefined : projects.find((p) => p.id === task.project_id)
     const when = !done && task.due_on ? viewOfDate(task.due_on) : undefined
     return (
       <li
@@ -199,6 +207,8 @@ export function Tasks({ view, tag, allTags, onNavigate, onLoaded }: Props) {
               submitLabel="Save"
               initial={task}
               allTags={allTags}
+              projects={projects}
+              project={project}
               busy={busy}
               onSave={(fields) => save(task.id, fields)}
               onCancel={() => setEditing(undefined)}
@@ -224,7 +234,7 @@ export function Tasks({ view, tag, allTags, onNavigate, onLoaded }: Props) {
                 <span className={`block text-sm break-words transition-colors ${done ? doneText : ''}`}>
                   {task.title}
                 </span>
-                {(task.due_on || task.priority || task.tags.length > 0 || task.subtasks.length > 0) && (
+                {(task.due_on || task.priority || task.tags.length > 0 || task.subtasks.length > 0 || inProject) && (
                   <span className={`mt-1 flex flex-wrap gap-x-3 text-xs ${quietText}`}>
                     {task.due_on && (
                       <span
@@ -245,6 +255,12 @@ export function Tasks({ view, tag, allTags, onNavigate, onLoaded }: Props) {
                       <span className="flex items-center gap-1">
                         <Icon name="subtasks" className="size-3.5" />
                         {task.subtasks.filter((s) => s.completed_at).length}/{task.subtasks.length}
+                      </span>
+                    )}
+                    {inProject && (
+                      <span className="flex min-w-0 items-center gap-1">
+                        <span aria-hidden>{inProject.icon}</span>
+                        <span className="truncate">{inProject.name}</span>
                       </span>
                     )}
                     {task.tags.map((name) => (
@@ -302,25 +318,42 @@ export function Tasks({ view, tag, allTags, onNavigate, onLoaded }: Props) {
   const open = view === 'all' ? tasks?.slice(0, firstDone) : tasks
   const done = view === 'all' ? tasks?.slice(firstDone) : undefined
 
+  // Everything that fits no section comes first, so a task can never be missing.
+  const sections = !grouped
+    ? []
+    : project
+      ? project.milestones.map(({ id, title }) => ({ id, title, has: (task: Task) => task.milestone_id === id }))
+      : projects.map(({ id, icon, name }) => ({
+          id,
+          title: `${icon} ${name}`,
+          has: (task: Task) => task.project_id === id,
+        }))
+  const rows = open?.map((task, index) => ({ task, index })) ?? []
+  const unsorted = rows.filter(({ task }) => !sections.some((section) => section.has(task)))
+
   return (
-    <div className="mx-auto max-w-2xl">
-      <PageHeader
-        title={tag ?? VIEWS[view].label}
-        subtitle={
-          view === 'today'
-            ? new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
-            : undefined
-        }
-      />
+    <div className={project ? '' : 'mx-auto max-w-2xl'}>
+      {!project && (
+        <PageHeader
+          title={tag ?? VIEWS[view].label}
+          subtitle={
+            view === 'today'
+              ? new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
+              : undefined
+          }
+        />
+      )}
 
       {view !== 'completed' && (
-        <div className="mt-5">
+        <div className={project ? '' : 'mt-5'}>
           {adding ? (
             <TaskForm
               label="New task"
               submitLabel="Add task"
               initial={{ due_on: view === 'today' ? isoDate(new Date()) : null, tags: tag ? [tag] : [] }}
               allTags={allTags}
+              projects={projects}
+              project={project}
               busy={busy}
               onSave={add}
               onCancel={() => setAdding(false)}
@@ -349,17 +382,35 @@ export function Tasks({ view, tag, allTags, onNavigate, onLoaded }: Props) {
       )}
 
       {!tasks && !error && <p className={`mt-6 animate-late text-sm ${quietText}`}>Loading…</p>}
-      {tasks?.length === 0 && (
+      {tasks?.length === 0 && !project && (
         <div className={`mt-16 flex animate-rise flex-col items-center gap-3 text-sm ${quietText}`}>
           <Icon name={tag ? 'tag' : view} className="size-12 text-neutral-300 dark:text-neutral-600" />
           <p>{tag ? 'No tasks have this tag any more.' : VIEWS[view].empty}</p>
         </div>
       )}
 
-      {open && open.length > 0 && <ul className="mt-3">{open.map(row)}</ul>}
+      {unsorted.length > 0 && <ul className="mt-3">{unsorted.map(({ task, index }) => row(task, index))}</ul>}
+      {sections.map((section) => {
+        const inSection = rows.filter(({ task }) => section.has(task))
+        if (inSection.length === 0) return null
+        return (
+          <section key={section.id} aria-label={section.title}>
+            <h3 className="mt-6 px-2 text-sm font-semibold">
+              {project ? (
+                section.title
+              ) : (
+                <button onClick={() => onOpenProject(section.id)} className="cursor-pointer text-left hover:underline">
+                  {section.title}
+                </button>
+              )}
+            </h3>
+            <ul className="mt-1">{inSection.map(({ task, index }) => row(task, index))}</ul>
+          </section>
+        )
+      })}
       {done && done.length > 0 && (
         <>
-          <h2 className="mt-8 px-2 text-sm font-semibold">Completed</h2>
+          <h3 className="mt-8 px-2 text-sm font-semibold">Completed</h3>
           <ul className="mt-1">{done.map(row)}</ul>
         </>
       )}

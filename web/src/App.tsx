@@ -2,17 +2,24 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { api, message } from './api'
 import { Backups, type BackupStatus } from './Backups'
 import { Icon } from './Icon'
+import { ProjectPage } from './ProjectPage'
+import { Projects } from './Projects'
+import type { ProjectSummary } from './projectTypes'
 import { Tasks, VIEWS, type View } from './Tasks'
 
-type Page = View | 'backups'
+type Page = View | 'projects' | 'backups'
+/** Where the user is. At most one of `tag` and `project` is set. */
+type Place = { page: Page; tag?: string; project?: string }
 type Tag = { name: string; open_tasks: number }
 type Counts = Record<Exclude<View, 'completed'>, number>
 
 const TASK_PAGES: View[] = ['today', 'upcoming', 'overdue', 'all', 'completed']
 
 export function App() {
-  const [page, setPage] = useState<Page>('all')
-  const [tag, setTag] = useState<string>()
+  const [place, setPlace] = useState<Place>({ page: 'all' })
+  const { page, tag, project } = place
+  const [projects, setProjects] = useState<ProjectSummary[]>()
+  const [projectsError, setProjectsError] = useState('')
   const [tags, setTags] = useState<Tag[]>([])
   const [counts, setCounts] = useState<Counts>()
   const [status, setStatus] = useState<BackupStatus>()
@@ -22,7 +29,17 @@ export function App() {
   const loadCounts = useCallback(() => {
     api<Counts>('GET', '/tasks/counts').then(setCounts, () => setCounts(undefined))
     api<Tag[]>('GET', '/tags').then(setTags, () => setTags([]))
+    api<ProjectSummary[]>('GET', '/projects').then(
+      (loaded) => {
+        setProjects(loaded)
+        setProjectsError('')
+      },
+      (e: unknown) => setProjectsError(message(e)),
+    )
   }, [])
+
+  // Also after every task change, through onLoaded.
+  useEffect(loadCounts, [loadCounts, page])
 
   const loadStatus = useCallback(async () => {
     try {
@@ -49,20 +66,15 @@ export function App() {
           ? 'Not in cloud'
           : ''
 
-  function open(nextPage: Page, nextTag?: string) {
-    setPage(nextPage)
-    setTag(nextTag)
-  }
-
-  function navItem(key: Page, label: string, extra: ReactNode, itemTag?: string) {
+  function navItem(to: Place, label: string, icon: ReactNode, extra?: ReactNode) {
     return (
       <button
-        key={itemTag ? `tag ${itemTag}` : key}
-        aria-current={key === page && itemTag === tag ? 'page' : undefined}
-        onClick={() => open(key, itemTag)}
+        key={`${to.page} ${to.project ?? to.tag ?? ''}`}
+        aria-current={to.page === page && to.tag === tag && to.project === project ? 'page' : undefined}
+        onClick={() => setPlace(to)}
         className="group flex w-full cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 text-left transition-colors hover:bg-neutral-200/60 aria-[current=page]:bg-blue-100 aria-[current=page]:font-medium aria-[current=page]:text-blue-800 dark:hover:bg-neutral-800 dark:aria-[current=page]:bg-blue-950 dark:aria-[current=page]:text-blue-200"
       >
-        <Icon name={itemTag ? 'tag' : key} className="size-4.5" />
+        {icon}
         <span className="min-w-0 flex-1 truncate">{label}</span>
         {extra}
       </button>
@@ -77,8 +89,9 @@ export function App() {
           {TASK_PAGES.map((key) => {
             const count = key === 'completed' ? 0 : counts?.[key]
             return navItem(
-              key,
+              { page: key },
               VIEWS[key].label,
+              <Icon name={key} className="size-4.5" />,
               count ? (
                 <span
                   className={`text-xs tabular-nums ${key === 'overdue' ? 'font-medium text-red-700 dark:text-red-400' : 'text-neutral-600 dark:text-neutral-400'}`}
@@ -88,25 +101,40 @@ export function App() {
               ) : null,
             )
           })}
+          <div className="flex flex-col gap-0.5 pt-4">
+            {navItem({ page: 'projects' }, 'Projects', <Icon name="projects" className="size-4.5" />)}
+            {projects
+              ?.filter(({ id, status }) => status !== 'done' || id === project)
+              .map(({ id, name, icon }) =>
+                navItem(
+                  { page: 'projects', project: id },
+                  name,
+                  <span aria-hidden className="ml-3 w-4.5 text-center">
+                    {icon}
+                  </span>,
+                ),
+              )}
+          </div>
           {tags.length > 0 && (
             <>
               <h2 className="px-2.5 pt-5 pb-1 text-xs font-semibold text-neutral-600 dark:text-neutral-400">Tags</h2>
               {tags.map(({ name, open_tasks }) =>
                 navItem(
-                  'all',
+                  { page: 'all', tag: name },
                   name,
+                  <Icon name="tag" className="size-4.5" />,
                   open_tasks > 0 && (
                     <span className="text-xs text-neutral-600 tabular-nums dark:text-neutral-400">{open_tasks}</span>
                   ),
-                  name,
                 ),
               )}
             </>
           )}
           <div className="mt-auto pt-4">
             {navItem(
-              'backups',
+              { page: 'backups' },
               'Backups',
+              <Icon name="backups" className="size-4.5" />,
               backupProblem && (
                 <span className="text-xs font-medium text-amber-800 dark:text-amber-400">{backupProblem}</span>
               ),
@@ -117,8 +145,32 @@ export function App() {
       <main className="min-w-0 flex-1 overflow-y-auto px-6 py-8 lg:px-12">
         {page === 'backups' ? (
           <Backups status={status} loadError={statusError} reload={loadStatus} />
+        ) : page === 'projects' && project ? (
+          <ProjectPage
+            key={project}
+            id={project}
+            summary={projects?.find((p) => p.id === project)}
+            allTags={tags.map((t) => t.name)}
+            onChanged={loadCounts}
+            onDeleted={() => setPlace({ page: 'projects' })}
+          />
+        ) : page === 'projects' ? (
+          <Projects
+            projects={projects}
+            loadError={projectsError}
+            reload={loadCounts}
+            onOpen={(id) => setPlace({ page: 'projects', project: id })}
+          />
         ) : (
-          <Tasks view={page} tag={tag} allTags={tags.map((t) => t.name)} onNavigate={open} onLoaded={loadCounts} />
+          <Tasks
+            view={page}
+            tag={tag}
+            allTags={tags.map((t) => t.name)}
+            projects={projects ?? []}
+            onNavigate={(next) => setPlace({ page: next })}
+            onOpenProject={(id) => setPlace({ page: 'projects', project: id })}
+            onLoaded={loadCounts}
+          />
         )}
       </main>
     </div>

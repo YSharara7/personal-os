@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent, type SubmitEvent } from 'react'
 import { formatDue } from './dates'
+import type { Milestone, ProjectSummary } from './projectTypes'
 import { nextDateFor, readTypedDate } from './typedDate'
 import { Icon } from './Icon'
 import { card, field, primaryButton, quietButton } from './ui'
@@ -12,6 +13,9 @@ export type TaskFields = {
   due_time: string | null
   priority: keyof typeof PRIORITIES | null
   tags: string[]
+  project_id: string | null
+  /** Only sent from a project's page. Elsewhere it keeps its value. */
+  milestone_id?: string | null
 }
 
 type Props = {
@@ -19,13 +23,16 @@ type Props = {
   submitLabel: string
   initial?: Partial<TaskFields>
   allTags: string[]
+  projects: ProjectSummary[]
+  /** Given on a project's page: tasks then stay in that project. */
+  project?: { id: string; milestones: Milestone[] }
   busy: boolean
   /** False when saving failed; the form then keeps what was typed. */
   onSave: (fields: TaskFields) => Promise<boolean>
   onCancel: () => void
 }
 
-export function TaskForm({ label, submitLabel, initial, allTags, busy, onSave, onCancel }: Props) {
+export function TaskForm({ label, submitLabel, initial, allTags, projects, project, busy, onSave, onCancel }: Props) {
   const tagChoices = [...new Set([...allTags, ...(initial?.tags ?? [])])]
 
   const [title, setTitle] = useState(initial?.title ?? '')
@@ -55,6 +62,9 @@ export function TaskForm({ label, submitLabel, initial, allTags, busy, onSave, o
       tags: [...data.getAll('tags'), ...String(data.get('new_tags')).split(',')]
         .map((tag) => String(tag).trim())
         .filter(Boolean),
+      ...(project
+        ? { project_id: project.id, milestone_id: String(data.get('milestone_id') ?? '') || null }
+        : { project_id: String(data.get('project_id') ?? '') || null }),
     })
     if (saved) {
       form.reset()
@@ -150,6 +160,36 @@ export function TaskForm({ label, submitLabel, initial, allTags, busy, onSave, o
             </option>
           ))}
         </select>
+        {!project && projects.length > 0 && (
+          <select
+            name="project_id"
+            aria-label="Project"
+            defaultValue={initial?.project_id ?? ''}
+            className={`max-w-48 ${field}`}
+          >
+            <option value="">No project</option>
+            {projects.map(({ id, icon, name }) => (
+              <option key={id} value={id}>
+                {icon} {name}
+              </option>
+            ))}
+          </select>
+        )}
+        {project && project.milestones.length > 0 && (
+          <select
+            name="milestone_id"
+            aria-label="Milestone"
+            defaultValue={initial?.milestone_id ?? ''}
+            className={`max-w-48 ${field}`}
+          >
+            <option value="">No milestone</option>
+            {project.milestones.map(({ id, title }) => (
+              <option key={id} value={id}>
+                {title}
+              </option>
+            ))}
+          </select>
+        )}
         <input
           name="new_tags"
           aria-label="New tags, separated by commas"

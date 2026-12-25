@@ -14,13 +14,21 @@ REST under `/api/v1`. While the app runs, `/docs` on its address shows the full 
 
 | Method and path | Does |
 |---|---|
-| `GET /tasks` | List tasks: open ones first by due date and time, highest priority, then newest; then completed ones, latest first. `view` narrows it to `today`, `upcoming`, `overdue` (open tasks only) or `completed`, and `tag` to one tag. Subtasks come inside their task, never on their own |
+| `GET /tasks` | List tasks: open ones first by due date and time, highest priority, then newest; then completed ones, latest first. `view` narrows it to `today`, `upcoming`, `overdue` (open tasks only) or `completed`, `tag` to one tag and `project_id` to one project. Subtasks come inside their task, never on their own |
 | `GET /tasks/counts` | Number of open tasks in `all`, `today`, `upcoming` and `overdue` |
-| `POST /tasks` | Create: `title`, optional `due_on`, `due_time` (needs a date), `priority` (1 low, 2 medium, 3 high) and `tags` (names, created when new) |
+| `POST /tasks` | Create: `title`, optional `project_id`, `milestone_id` (one of that project's), `due_on`, `due_time` (needs a date), `priority` (1 low, 2 medium, 3 high) and `tags` (names, created when new) |
 | `POST /tasks/{id}/subtasks` | Add a subtask: `title` |
-| `PATCH /tasks/{id}` | Change `title`, `completed`, `due_on`, `due_time`, `priority` or `tags`. Null clears the date, time and priority, and clearing the date clears the time; `tags` replaces the whole list. Subtasks only have `title` and `completed` |
+| `PATCH /tasks/{id}` | Change `title`, `completed`, `due_on`, `due_time`, `priority`, `project_id`, `milestone_id` or `tags`. Null clears all but the first two and `tags`; changing the project clears the milestone, and clearing the date clears the time; `tags` replaces the whole list. Subtasks only have `title` and `completed` |
 | `DELETE /tasks/{id}` | Delete permanently, with its subtasks |
 | `GET /tags` | Every tag in use, with its number of open tasks |
+| `GET /projects` | All projects, newest first, with task counts but without notes |
+| `POST /projects` | Create: `name`, optional `icon` (an emoji) |
+| `GET /projects/{id}` | One project with its `notes` and `milestones` |
+| `PATCH /projects/{id}` | Change `name`, `icon`, `summary`, `status` (`planning`, `active`, `paused`, `done`), `deadline` or `notes` |
+| `DELETE /projects/{id}` | Delete with its milestones and notes. Its tasks stay |
+| `POST /projects/{id}/milestones` | Add a milestone: `title`, optional `due_on` |
+| `PATCH /milestones/{id}` | Change `title`, `due_on` or `completed` |
+| `DELETE /milestones/{id}` | Delete. Its tasks stay in the project |
 | `GET /backups` | Backup status and the saved backups, newest first |
 | `POST /backups` | Back up now |
 | `PUT /backups/password` | Set the `password` for new backups (10 characters or more), then back up |

@@ -1,10 +1,12 @@
 const PATHS = {
   all: 'M4 13h4l2 3h4l2-3h4M4 13l3-8h10l3 8v6H4z',
-  today: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5',
+  today:
+    'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5',
   upcoming: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4',
   overdue: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2',
   completed: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 12l3 3 5-6',
   backups: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4',
+  projects: 'M3 6h6l2 2h10v11H3z',
   tag: 'M4 4h8l8 8-8 8-8-8zM8 8h.01',
   subtasks: 'M4 6l1.5 1.5L8 5M12 6h8M4 17l1.5 1.5L8 16M12 17h8',
   close: 'M6 6l12 12M18 6L6 18',

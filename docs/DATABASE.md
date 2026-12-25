@@ -29,6 +29,23 @@ Data principles, schema and migration rules.
 | `due_time` | time, nullable | Clock time on the laptop, without a zone. Needs `due_on` |
 | `priority` | integer, nullable | 1 low, 2 medium, 3 high, checked by the API. Null means none |
 | `parent_id` | task id, nullable | Set on subtasks, one level deep. Deleting a task deletes its subtasks |
+| `project_id` | project id, nullable | Cleared when the project is deleted |
+| `milestone_id` | milestone id, nullable | Always a milestone of the same project, checked by the API |
+
+### projects
+
+| Column | Type | Notes |
+|---|---|---|
+| `name`, `icon`, `summary` | text | `icon` is an emoji; `summary` may be empty |
+| `status` | text | `planning`, `active`, `paused` or `done`, checked by the API |
+| `deadline` | date, nullable | |
+| `notes` | JSON | The page's text as a list of BlockNote blocks |
+
+Progress is not stored: it is counted from the project's tasks.
+
+### milestones
+
+`project_id` (deleted with the project), `title`, `due_on` and `completed_at`.
 
 ### tags
 
@@ -36,7 +53,7 @@ Data principles, schema and migration rules.
 
 ## Planned tables
 
-- **MVP:** `projects`, `habits`, `habit_logs`, `journal_entries`, `settings`
-- **Then:** `goals`, `milestones`, `calendar_events`, `attachments`, `links`
+- **MVP:** `habits`, `habit_logs`, `journal_entries`, `settings`
+- **Then:** `goals`, `calendar_events`, `attachments`, `links`
 - **Health:** `metrics`, `measurements`, `sleep_sessions`, `exercises`, `workouts`, `workout_sets`
 - **Finance:** `accounts`, `transactions`, `categories`, `budgets`, `subscriptions`
