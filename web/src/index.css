@@ -2,6 +2,6 @@
 
 /* The browser's default focus ring is almost invisible in dark mode. */
 :focus-visible {
-  outline: 2px solid var(--color-indigo-500);
+  outline: 2px solid var(--color-sky-500);
   outline-offset: 1px;
 }

@@ -29,14 +29,20 @@ To add a module: create its folder, register its router in `app/main.py`, import
 - `%LOCALAPPDATA%\PersonalOS`: `personalos.db` and `personalos.log`. `PERSONALOS_DATA_DIR` overrides it for development and tests.
 - `%LOCALAPPDATA%\Programs\PersonalOS`: the installed app. Safe to delete and rebuild.
 
+- `OneDrive\PersonalOS Backups`: encrypted backups. With `PERSONALOS_DATA_DIR` set, they go in its `backups` folder instead.
+
+## Backups
+
+- `app/modules/backups` checks every hour while the app is open and backs up if there is none from today. Each file is read back and decrypted before it counts.
+- Restoring first updates and checks the backup in a temporary copy, then saves the current data as `before-restore-<time>.db` in the data folder (not encrypted, like the live database), then replaces the live data.
+
 ## Security
 
 - The server accepts connections from this laptop only, and every `/api/v1` request needs the token, which changes at each launch.
 - There is no app password. The Windows login and disk encryption protect the data file.
 - Database errors are logged without their values, so personal data stays out of the log.
-- Planned: Google secrets go in Windows Credential Manager, never in files.
+- The backup key is in Windows Credential Manager, never in a file. Planned: Google secrets go in the same place.
 
 ## Planned, not built
 
 - Google Calendar owns events; PersonalOS keeps a local copy. Read-only first.
-- Encrypted daily backups to a folder the user chooses.

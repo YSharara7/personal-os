@@ -22,6 +22,13 @@ powershell -ExecutionPolicy Bypass -File desktop\build.ps1
 
 This installs PersonalOS for the current user and adds it to the Start menu. Run it again to update; your data is not touched. Add `-NoInstall` to only build it. The first build takes about two minutes.
 
+## Move to a new laptop
+
+1. Sign in to OneDrive and wait for `PersonalOS Backups` to appear.
+2. Build and install the app, then open Backups.
+3. Choose Restore on the newest backup and enter the password it was made with.
+4. Choose a backup password, so this laptop makes backups too.
+
 ## Tests
 
 ```

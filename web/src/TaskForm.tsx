@@ -1,4 +1,5 @@
 import type { SubmitEvent } from 'react'
+import { field, primaryButton } from './ui'
 
 export const PRIORITIES = { 1: 'Low', 2: 'Medium', 3: 'High' } as const
 
@@ -13,8 +14,6 @@ type Props = {
   onSave: (fields: TaskFields) => Promise<boolean>
   onCancel?: () => void
 }
-
-const field = 'rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm dark:border-zinc-700'
 
 export function TaskForm({ label, submitLabel, initial, busy, onSave, onCancel }: Props) {
   async function submit(event: SubmitEvent<HTMLFormElement>) {
@@ -51,7 +50,7 @@ export function TaskForm({ label, submitLabel, initial, busy, onSave, onCancel }
         defaultValue={initial?.due_on ?? ''}
         className={field}
       />
-      <select name="priority" aria-label="Priority" defaultValue={initial?.priority ?? ''} className={`${field} dark:bg-zinc-950`}>
+      <select name="priority" aria-label="Priority" defaultValue={initial?.priority ?? ''} className={field}>
         <option value="">No priority</option>
         {Object.entries(PRIORITIES).map(([value, name]) => (
           <option key={value} value={value}>
@@ -61,7 +60,7 @@ export function TaskForm({ label, submitLabel, initial, busy, onSave, onCancel }
       </select>
       <button
         disabled={busy}
-        className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+        className={primaryButton}
       >
         {submitLabel}
       </button>

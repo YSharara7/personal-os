@@ -1,5 +1,7 @@
+import asyncio
 import os
 import secrets
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
 
@@ -8,6 +10,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 
 from app.core.db import make_engine, migrate
+from app.modules.backups.routes import router as backups_router
+from app.modules.backups.service import back_up_if_due
 from app.modules.tasks.routes import router as tasks_router
 
 bearer = HTTPBearer(auto_error=False)
@@ -21,18 +25,33 @@ def require_token(
         raise HTTPException(401, "Missing or wrong token")
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    async def back_up_daily():
+        while True:
+            await asyncio.to_thread(back_up_if_due, app)
+            await asyncio.sleep(3600)
+
+    task = asyncio.create_task(back_up_daily())
+    await asyncio.sleep(0)  # lets the first check start even if the app closes right away
+    yield
+    task.cancel()
+
+
 def create_app(token: str | None = None, web_dir: Path | None = None) -> FastAPI:
     """Without a token argument, PERSONALOS_TOKEN must be set (used in development)."""
     token = token or os.environ["PERSONALOS_TOKEN"]
     if not token:
         raise ValueError("token must not be empty")
-    app = FastAPI(title="PersonalOS")
+    app = FastAPI(title="PersonalOS", lifespan=lifespan)
     app.state.token = token
     app.state.engine = make_engine()
+    app.state.backup_error = None
     migrate(app.state.engine)
 
     api = APIRouter(prefix="/api/v1", dependencies=[Depends(require_token)])
     api.include_router(tasks_router)
+    api.include_router(backups_router)
     app.include_router(api)
 
     if web_dir:

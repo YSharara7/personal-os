@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react'
-import { api } from './api'
+import { api, message } from './api'
+import { PageHeader } from './PageHeader'
 import { PRIORITIES, TaskForm, type TaskFields } from './TaskForm'
+import { card, errorText, quietText } from './ui'
 
 type Task = TaskFields & { id: string; completed_at: string | null }
 
+const pressedTeal = 'aria-pressed:bg-teal-700 aria-pressed:text-white'
+
 const VIEWS = {
-  all: { label: 'All', empty: 'No tasks yet. Add your first one above.' },
-  today: { label: 'Today', empty: 'Nothing due today.' },
-  upcoming: { label: 'Upcoming', empty: 'Nothing due after today.' },
-  overdue: { label: 'Overdue', empty: 'Nothing is overdue.' },
-  completed: { label: 'Completed', empty: 'No completed tasks yet.' },
+  all: { label: 'All', empty: 'No tasks yet. Add your first one above.', color: pressedTeal },
+  today: { label: 'Today', empty: 'Nothing due today.', color: 'aria-pressed:bg-emerald-700 aria-pressed:text-white' },
+  upcoming: { label: 'Upcoming', empty: 'Nothing due after today.', color: 'aria-pressed:bg-sky-700 aria-pressed:text-white' },
+  overdue: { label: 'Overdue', empty: 'Nothing is overdue.', color: 'aria-pressed:bg-red-700 aria-pressed:text-white' },
+  completed: { label: 'Completed', empty: 'No completed tasks yet.', color: 'aria-pressed:bg-slate-600 aria-pressed:text-white' },
 }
 type View = keyof typeof VIEWS
 
@@ -23,9 +27,21 @@ function viewOfDate(due: string): View {
 
 const formatDate = (due: string) => new Date(`${due}T00:00`).toLocaleDateString(undefined, { dateStyle: 'medium' })
 
-const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong')
+const pill = 'rounded-full px-2 py-0.5 text-xs font-medium'
 
-const rowButton = 'rounded px-2 py-1 text-zinc-500 dark:text-zinc-400'
+const PRIORITY_COLORS = {
+  1: { pill: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300', edge: 'border-l-sky-500 dark:border-l-sky-500' },
+  2: { pill: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300', edge: 'border-l-amber-500 dark:border-l-amber-500' },
+  3: { pill: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300', edge: 'border-l-red-500 dark:border-l-red-500' },
+}
+
+const DATE_COLORS = {
+  overdue: 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300',
+  today: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-300',
+  other: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+}
+
+const rowButton = `rounded px-2 py-1 ${quietText}`
 
 export function Tasks() {
   const [view, setView] = useState<View>('all')
@@ -93,9 +109,12 @@ export function Tasks() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <h1 className="text-2xl font-semibold tracking-tight">Tasks</h1>
+      <PageHeader
+        title="Tasks"
+        subtitle={new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
+      />
 
-      <div className="mt-6 flex">
+      <div className={`mt-5 flex p-3 ${card}`}>
         <TaskForm
           label="New task"
           submitLabel="Add"
@@ -105,13 +124,13 @@ export function Tasks() {
         />
       </div>
 
-      <div role="group" aria-label="View" className="mt-6 flex flex-wrap gap-1 text-sm">
+      <div role="group" aria-label="View" className="mt-5 flex flex-wrap gap-1 text-sm">
         {(Object.keys(VIEWS) as View[]).map((key) => (
           <button
             key={key}
             aria-pressed={key === view}
             onClick={() => show(key)}
-            className="rounded-md px-3 py-1.5 aria-pressed:bg-zinc-100 aria-pressed:font-medium dark:aria-pressed:bg-zinc-800"
+            className={`rounded-full px-3 py-1.5 transition not-aria-pressed:hover:bg-teal-100 aria-pressed:font-medium dark:not-aria-pressed:hover:bg-slate-800 ${VIEWS[key].color}`}
           >
             {VIEWS[key].label}
           </button>
@@ -119,7 +138,7 @@ export function Tasks() {
       </div>
 
       {error && (
-        <p role="alert" className="mt-4 text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className={`mt-4 ${errorText}`}>
           {error}{' '}
           <button className="underline" onClick={() => void run(async () => {})}>
             Reload tasks
@@ -127,14 +146,29 @@ export function Tasks() {
         </p>
       )}
 
-      {!tasks && !error && <p className="mt-6 text-sm text-zinc-500 dark:text-zinc-400">Loading…</p>}
-      {tasks?.length === 0 && <p className="mt-6 text-sm text-zinc-500 dark:text-zinc-400">{VIEWS[view].empty}</p>}
+      {!tasks && !error && <p className={`mt-6 text-sm ${quietText}`}>Loading…</p>}
+      {tasks?.length === 0 && (
+        <div className={`mt-4 px-6 py-10 text-center text-sm ${card} ${quietText}`}>
+          <span
+            aria-hidden
+            className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-teal-100 text-2xl text-teal-700 dark:bg-teal-950 dark:text-teal-300"
+          >
+            ✓
+          </span>
+          <p>{VIEWS[view].empty}</p>
+        </div>
+      )}
 
-      <ul className="mt-4 divide-y divide-zinc-200 dark:divide-zinc-800">
+      <ul className="mt-4 space-y-2">
         {tasks?.map((task) => {
-          const overdue = !task.completed_at && task.due_on !== null && viewOfDate(task.due_on) === 'overdue'
+          const when = !task.completed_at && task.due_on ? viewOfDate(task.due_on) : undefined
+          const dateColor = when === 'overdue' || when === 'today' ? when : 'other'
+          const edge = task.priority && !task.completed_at ? PRIORITY_COLORS[task.priority].edge : 'border-l-transparent'
           return (
-            <li key={task.id} className="flex items-center gap-3 py-2.5 text-sm">
+            <li
+              key={task.id}
+              className={`flex items-center gap-3 px-3 py-2.5 text-sm transition-shadow hover:shadow-md ${card} border-l-4 ${edge}`}
+            >
               {editing === task.id ? (
                 <TaskForm
                   label={`Edit ${task.title}`}
@@ -149,7 +183,7 @@ export function Tasks() {
                   <label className="flex min-w-0 flex-1 items-center gap-3">
                     <input
                       type="checkbox"
-                      className="size-4 shrink-0 accent-indigo-600"
+                      className="size-4 shrink-0 accent-teal-600"
                       disabled={busy}
                       checked={task.completed_at !== null}
                       onChange={(e) =>
@@ -158,18 +192,22 @@ export function Tasks() {
                     />
                     <span className="min-w-0">
                       <span
-                        className={`block break-words ${task.completed_at ? 'text-zinc-500 line-through dark:text-zinc-400' : ''}`}
+                        className={`block break-words ${task.completed_at ? `line-through ${quietText}` : ''}`}
                       >
                         {task.title}
                       </span>
                       {(task.due_on || task.priority) && (
-                        <span className="flex flex-wrap gap-x-3 text-xs text-zinc-500 dark:text-zinc-400">
+                        <span className="mt-1 flex flex-wrap gap-1.5">
                           {task.due_on && (
-                            <span className={overdue ? 'text-red-700 dark:text-red-400' : ''}>
-                              {overdue ? 'Overdue' : 'Due'} {formatDate(task.due_on)}
+                            <span className={`${pill} ${DATE_COLORS[dateColor]}`}>
+                              {when === 'overdue' ? 'Overdue' : 'Due'} {formatDate(task.due_on)}
                             </span>
                           )}
-                          {task.priority && <span>{PRIORITIES[task.priority]} priority</span>}
+                          {task.priority && (
+                            <span className={`${pill} ${PRIORITY_COLORS[task.priority].pill}`}>
+                              {PRIORITIES[task.priority]} priority
+                            </span>
+                          )}
                         </span>
                       )}
                     </span>
@@ -178,7 +216,7 @@ export function Tasks() {
                     aria-label={`Edit ${task.title}`}
                     disabled={busy}
                     onClick={() => setEditing(task.id)}
-                    className={`${rowButton} hover:text-zinc-900 dark:hover:text-zinc-100`}
+                    className={`${rowButton} hover:text-teal-800 dark:hover:text-teal-300`}
                   >
                     Edit
                   </button>

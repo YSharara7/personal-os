@@ -49,9 +49,10 @@ def data_dir() -> Path:
     return path
 
 
-def make_engine() -> Engine:
+def make_engine(path: Path | None = None) -> Engine:
+    """The live database, unless another file is given."""
     # hide_parameters keeps personal data out of error messages and logs.
-    engine = create_engine(f"sqlite:///{data_dir() / 'personalos.db'}", hide_parameters=True)
+    engine = create_engine(f"sqlite:///{path or data_dir() / 'personalos.db'}", hide_parameters=True)
 
     @event.listens_for(engine, "connect")
     def set_pragmas(connection, _):

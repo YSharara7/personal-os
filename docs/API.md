@@ -18,3 +18,7 @@ REST under `/api/v1`. While the app runs, `/docs` on its address shows the full 
 | `POST /tasks` | Create: `title`, optional `due_on` and `priority` (1 low, 2 medium, 3 high) |
 | `PATCH /tasks/{id}` | Change `title`, `completed`, `due_on` or `priority`. Null clears the last two |
 | `DELETE /tasks/{id}` | Delete permanently |
+| `GET /backups` | Backup status and the saved backups, newest first |
+| `POST /backups` | Back up now |
+| `PUT /backups/password` | Set the `password` for new backups (10 characters or more), then back up |
+| `POST /backups/{name}/restore` | Replace all data with a backup, using its `password` |
