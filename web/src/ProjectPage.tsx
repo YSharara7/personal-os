@@ -1,9 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type SubmitEvent } from 'react'
 import { api, message } from './api'
+import { BuildLog } from './BuildLog'
 import { Icon } from './Icon'
-import { InlineDate, InlineText } from './inline'
+import { InlineDate, InlineText, StatusSelect } from './inline'
+import { Parts } from './Parts'
 import { Progress } from './Progress'
-import { STATUSES, type Milestone, type Project, type ProjectSummary } from './projectTypes'
+import { STATUSES, type LogEntry, type Milestone, type Part, type Project, type ProjectSummary } from './projectTypes'
 import { Tasks } from './Tasks'
 import { animate, card, errorText, field, primaryButton, quietButton, quietText } from './ui'
 
@@ -75,6 +77,10 @@ export function ProjectPage({ id, summary, allTags, onChanged, onDeleted }: Prop
 
   const changeMilestones = (change: (current: Milestone[]) => Milestone[]) =>
     animate(() => setProject((current) => current && { ...current, milestones: change(current.milestones) }))
+  const changeParts = (change: (current: Part[]) => Part[]) =>
+    setProject((current) => current && { ...current, parts: change(current.parts) })
+  const changeLog = (change: (current: LogEntry[]) => LogEntry[]) =>
+    setProject((current) => current && { ...current, log_entries: change(current.log_entries) })
 
   function updateMilestone(milestone: Milestone, fields: object) {
     return run(async () => {
@@ -154,22 +160,12 @@ export function ProjectPage({ id, summary, allTags, onChanged, onDeleted }: Prop
       <dl className="mt-4 grid grid-cols-[7rem_1fr] items-center gap-y-1.5 border-b border-neutral-200 px-1.5 pb-5 text-sm dark:border-neutral-800">
         <dt className={quietText}>Status</dt>
         <dd>
-          <select
-            aria-label="Status"
+          <StatusSelect
+            label="Status"
             value={project.status}
-            onChange={(e) => void update({ status: e.target.value as Project['status'] })}
-            className={`cursor-pointer rounded px-1.5 py-0.5 font-medium ${STATUSES[project.status].color}`}
-          >
-            {Object.entries(STATUSES).map(([value, { label }]) => (
-              <option
-                key={value}
-                value={value}
-                className="bg-white text-neutral-900 dark:bg-neutral-800 dark:text-white"
-              >
-                {label}
-              </option>
-            ))}
-          </select>
+            options={STATUSES}
+            onChange={(status) => void update({ status })}
+          />
         </dd>
         <dt className={quietText}>Deadline</dt>
         <dd className="-ml-1.5">
@@ -252,15 +248,21 @@ export function ProjectPage({ id, summary, allTags, onChanged, onDeleted }: Prop
         onLoaded={onChanged}
       />
 
+      <h2 className={heading}>Parts</h2>
+      <Parts projectId={id} parts={project.parts} run={run} onChange={changeParts} />
+
       <h2 className={heading}>Notes</h2>
       <Suspense fallback={<p className={`px-1.5 text-sm ${quietText}`}>Loading…</p>}>
         <NotesEditor initial={project.notes} onSave={saveNotes} />
       </Suspense>
 
+      <h2 className={heading}>Build log</h2>
+      <BuildLog projectId={id} entries={project.log_entries} run={run} onChange={changeLog} />
+
       <div className="mt-16 border-t border-neutral-200 pt-4 text-sm dark:border-neutral-800">
         {deleting ? (
           <div className="flex animate-rise flex-wrap items-center gap-2">
-            <p>Delete this project, with its milestones and notes? Its tasks stay in All tasks.</p>
+            <p>Delete this project, with its milestones, parts, notes and build log? Its tasks stay in All tasks.</p>
             <button
               autoFocus
               onClick={() => void run(() => api('DELETE', `/projects/${id}`)).then((deleted) => deleted && onDeleted())}

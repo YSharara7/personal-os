@@ -23,12 +23,21 @@ REST under `/api/v1`. While the app runs, `/docs` on its address shows the full 
 | `GET /tags` | Every tag in use, with its number of open tasks |
 | `GET /projects` | All projects, newest first, with task counts but without notes |
 | `POST /projects` | Create: `name`, optional `icon` (an emoji) |
-| `GET /projects/{id}` | One project with its `notes` and `milestones` |
+| `GET /projects/{id}` | One project with its `notes`, `milestones`, `parts` and `log_entries` |
 | `PATCH /projects/{id}` | Change `name`, `icon`, `summary`, `status` (`planning`, `active`, `paused`, `done`), `deadline` or `notes` |
-| `DELETE /projects/{id}` | Delete with its milestones and notes. Its tasks stay |
+| `DELETE /projects/{id}` | Delete with its milestones, parts, notes and log. Its tasks stay |
 | `POST /projects/{id}/milestones` | Add a milestone: `title`, optional `due_on` |
 | `PATCH /milestones/{id}` | Change `title`, `due_on` or `completed` |
 | `DELETE /milestones/{id}` | Delete. Its tasks stay in the project |
+| `POST /projects/{id}/parts` | Add a part: `name` |
+| `PATCH /parts/{id}` | Change `name`, `quantity`, `unit_price_cents` (null clears it), `link` or `status` (`needed`, `ordered`, `here`) |
+| `DELETE /parts/{id}` | Delete |
+| `POST /projects/{id}/log-entries` | Add a log entry: `text`, `happened_on` |
+| `PATCH /log-entries/{id}` | Change `text` or `happened_on` |
+| `DELETE /log-entries/{id}` | Delete with its photos |
+| `POST /log-entries/{id}/photos` | Add a photo. The body is a JPEG file, 5 MB at most |
+| `GET /photos/{id}` | The JPEG file |
+| `DELETE /photos/{id}` | Delete |
 | `GET /backups` | Backup status and the saved backups, newest first |
 | `POST /backups` | Back up now |
 | `PUT /backups/password` | Set the `password` for new backups (10 characters or more), then back up |

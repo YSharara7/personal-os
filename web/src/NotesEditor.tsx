@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { message } from './api'
 import { errorText, quietText } from './ui'
 
-// Without these: they would load files from the internet. Photos come with the build log.
+// Without these: they would load files from the internet. Photos go in the build log.
 const { audio: _audio, file: _file, image: _image, video: _video, ...blockSpecs } = defaultBlockSpecs
 const schema = BlockNoteSchema.create({ blockSpecs })
 

@@ -142,7 +142,7 @@ export function App() {
           </div>
         </nav>
       </aside>
-      <main className="min-w-0 flex-1 overflow-y-auto px-6 py-8 lg:px-12">
+      <main className="relative min-w-0 flex-1 overflow-y-auto px-6 py-8 lg:px-12">
         {page === 'backups' ? (
           <Backups status={status} loadError={statusError} reload={loadStatus} />
         ) : page === 'projects' && project ? (

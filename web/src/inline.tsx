@@ -5,16 +5,27 @@ type TextProps = {
   value: string
   placeholder?: string
   required?: boolean
+  /** Enter starts a new line instead of saving. */
+  multiline?: boolean
   maxLength: number
   className?: string
   onSave: (value: string) => void
 }
 
 /** Text that is edited where it stands, and saved when the user leaves it or presses Enter. */
-export function InlineText({ label, value, placeholder, required, maxLength, className = '', onSave }: TextProps) {
+export function InlineText({
+  label,
+  value,
+  placeholder,
+  required,
+  multiline,
+  maxLength,
+  className = '',
+  onSave,
+}: TextProps) {
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === 'Escape') event.currentTarget.value = value
-    if (event.key === 'Escape' || event.key === 'Enter') {
+    if (event.key === 'Escape' || (event.key === 'Enter' && !multiline)) {
       event.preventDefault()
       event.currentTarget.blur()
     }
@@ -30,7 +41,7 @@ export function InlineText({ label, value, placeholder, required, maxLength, cla
       maxLength={maxLength}
       onKeyDown={onKeyDown}
       onBlur={(event) => {
-        const text = event.target.value.replace(/\s+/g, ' ').trim()
+        const text = (multiline ? event.target.value : event.target.value.replace(/\s+/g, ' ')).trim()
         if (required && !text) event.target.value = value
         else if (text !== value) onSave(text)
       }}
@@ -55,5 +66,29 @@ export function InlineDate({ label, value, className = '', onSave }: DateProps) 
       }}
       className={`rounded-md bg-transparent px-1.5 py-0.5 text-sm transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800 ${className}`}
     />
+  )
+}
+
+type StatusProps<T extends string> = {
+  label: string
+  value: T
+  options: Record<T, { label: string; color: string }>
+  onChange: (value: T) => void
+}
+
+export function StatusSelect<T extends string>({ label, value, options, onChange }: StatusProps<T>) {
+  return (
+    <select
+      aria-label={label}
+      value={value}
+      onChange={(e) => onChange(e.target.value as T)}
+      className={`cursor-pointer rounded px-1.5 py-0.5 text-sm font-medium ${options[value].color}`}
+    >
+      {(Object.keys(options) as T[]).map((key) => (
+        <option key={key} value={key} className="bg-white text-neutral-900 dark:bg-neutral-800 dark:text-white">
+          {options[key].label}
+        </option>
+      ))}
+    </select>
   )
 }

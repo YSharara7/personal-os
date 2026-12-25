@@ -18,4 +18,22 @@ export type ProjectSummary = {
 
 export type Milestone = { id: string; title: string; due_on: string | null; completed_at: string | null }
 
-export type Project = ProjectSummary & { notes: object[]; milestones: Milestone[] }
+export type Part = {
+  id: string
+  name: string
+  quantity: number
+  unit_price_cents: number | null
+  currency: string
+  link: string
+  status: 'needed' | 'ordered' | 'here'
+}
+
+/** `photos` holds photo ids. */
+export type LogEntry = { id: string; text: string; happened_on: string; photos: string[] }
+
+export type Project = ProjectSummary & {
+  notes: object[]
+  milestones: Milestone[]
+  parts: Part[]
+  log_entries: LogEntry[]
+}

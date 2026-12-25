@@ -47,6 +47,14 @@ Progress is not stored: it is counted from the project's tasks.
 
 `project_id` (deleted with the project), `title`, `due_on` and `completed_at`.
 
+### parts
+
+`project_id` (deleted with the project), `name`, `quantity`, `unit_price_cents` (nullable), `currency` (always `USD` for now), `link` and `status` (`needed`, `ordered` or `here`).
+
+### log_entries and photos
+
+A log entry has `project_id`, `happened_on` and `text`. A photo has `log_entry_id` and `data`, a JPEG file. Both are deleted with their parent.
+
 ### tags
 
 `name` is unique, ignoring case. `task_tags` links tags to tasks. A tag is deleted when no task uses it.

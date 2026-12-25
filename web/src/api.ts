@@ -6,12 +6,20 @@ export const message = (e: unknown) => (e instanceof Error ? e.message : 'Someth
 export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
   const response = await fetch(`/api/v1${path}`, {
     method,
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': body instanceof Blob ? body.type : 'application/json',
+    },
+    body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
   })
   if (!response.ok) {
-    const detail = await response.json().then((problem) => problem.detail, () => undefined)
+    const detail = await response.json().then(
+      (problem) => problem.detail,
+      () => undefined,
+    )
     throw new Error(typeof detail === 'string' ? detail : `Request failed (${response.status})`)
   }
-  return response.status === 204 ? (undefined as T) : response.json()
+  if (response.status === 204) return undefined as T
+  const isJson = response.headers.get('Content-Type')?.startsWith('application/json')
+  return isJson ? response.json() : (response.blob() as Promise<T>)
 }
