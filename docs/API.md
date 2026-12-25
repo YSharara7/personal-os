@@ -14,7 +14,7 @@ REST under `/api/v1`. While the app runs, `/docs` on its address shows the full 
 
 | Method and path | Does |
 |---|---|
-| `GET /tasks` | List tasks: open ones first by due date and time, highest priority, then newest; then completed ones, latest first. `view` narrows it to `today`, `upcoming`, `overdue` (open tasks only) or `completed`, `tag` to one tag and `project_id` to one project. Subtasks come inside their task, never on their own |
+| `GET /tasks` | List tasks: open ones first by due date and time, highest priority, then newest; then completed ones, latest first. `view` narrows it to `today`, `upcoming`, `overdue` (open tasks only) or `completed`, `tag` to one tag `project_id` to one project, and `due_from` and `due_to` to due dates in that range. Subtasks come inside their task, never on their own |
 | `GET /tasks/counts` | Number of open tasks in `all`, `today`, `upcoming` and `overdue` |
 | `POST /tasks` | Create: `title`, optional `project_id`, `milestone_id` (one of that project's), `due_on`, `due_time` and `repeat` (`daily`, `weekdays`, `weekly`, `monthly`, `yearly`; both need a date), `priority` (1 low, 2 medium, 3 high) and `tags` (names, created when new) |
 | `POST /tasks/{id}/subtasks` | Add a subtask: `title` |

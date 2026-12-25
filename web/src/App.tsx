@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { api, message } from './api'
 import { Backups, type BackupStatus } from './Backups'
+import { Calendar } from './Calendar'
 import { Habits } from './Habits'
 import { Icon } from './Icon'
 import { ProjectPage } from './ProjectPage'
@@ -8,7 +9,7 @@ import { Projects } from './Projects'
 import type { ProjectSummary } from './projectTypes'
 import { Tasks, VIEWS, type View } from './Tasks'
 
-type Page = View | 'habits' | 'projects' | 'backups'
+type Page = View | 'calendar' | 'habits' | 'projects' | 'backups'
 /** Where the user is. At most one of `tag` and `project` is set. */
 type Place = { page: Page; tag?: string; project?: string }
 type Tag = { name: string; open_tasks: number }
@@ -107,6 +108,7 @@ export function App() {
               ) : null,
             )
           })}
+          {navItem({ page: 'calendar' }, 'Calendar', <Icon name="calendar" className="size-4.5" />)}
           <div className="flex flex-col gap-0.5 pt-4">
             {navItem(
               { page: 'habits' },
@@ -166,6 +168,14 @@ export function App() {
       <main className="relative min-w-0 flex-1 overflow-y-auto px-6 py-8 lg:px-12">
         {page === 'backups' ? (
           <Backups status={status} loadError={statusError} reload={loadStatus} />
+        ) : page === 'calendar' ? (
+          <Calendar
+            allTags={tags.map((t) => t.name)}
+            projects={projects ?? []}
+            onNavigate={(next) => setPlace({ page: next })}
+            onOpenProject={(id) => setPlace({ page: 'projects', project: id })}
+            onLoaded={loadCounts}
+          />
         ) : page === 'habits' ? (
           <Habits onChanged={loadCounts} />
         ) : page === 'projects' && project ? (

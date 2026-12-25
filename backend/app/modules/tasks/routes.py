@@ -112,6 +112,8 @@ def list_tasks(
     view: View | None = None,
     tag: str | None = None,
     project_id: uuid.UUID | None = None,
+    due_from: date | None = None,
+    due_to: date | None = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
@@ -131,6 +133,10 @@ def list_tasks(
         query = query.where(Task.tags.any(Tag.name == tag))
     if project_id is not None:
         query = query.where(Task.project_id == project_id)
+    if due_from is not None:
+        query = query.where(Task.due_on >= due_from)
+    if due_to is not None:
+        query = query.where(Task.due_on <= due_to)
     return db.scalars(query.limit(limit).offset(offset)).all()
 
 

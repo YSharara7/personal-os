@@ -166,3 +166,10 @@ def test_migrations_match_the_models(client):
             ("project_id", "projects", "id", "SET NULL"),
             ("milestone_id", "milestones", "id", "SET NULL"),
         }
+
+
+def test_tasks_due_between_two_dates(client):
+    for day in ("2027-01-01", "2027-01-02", "2027-01-04", "2027-01-05", None):
+        client.post(TASKS, json={"title": str(day), "due_on": day})
+    found = client.get(TASKS, params={"due_from": "2027-01-02", "due_to": "2027-01-04"}).json()
+    assert [task["title"] for task in found] == ["2027-01-02", "2027-01-04"]

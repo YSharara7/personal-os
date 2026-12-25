@@ -9,7 +9,7 @@ import { PRIORITIES, TaskForm, type TaskFields } from './TaskForm'
 import { animate, errorText, quietText } from './ui'
 
 type Subtask = { id: string; title: string; completed_at: string | null }
-type Task = TaskFields & Subtask & { subtasks: Subtask[] }
+export type Task = TaskFields & Subtask & { subtasks: Subtask[] }
 
 export const VIEWS = {
   all: { label: 'All tasks', empty: 'No tasks yet. Add your first one above.' },
@@ -20,7 +20,7 @@ export const VIEWS = {
 }
 export type View = keyof typeof VIEWS
 
-const PRIORITY_COLORS = {
+export const PRIORITY_COLORS = {
   1: 'text-blue-600 dark:text-blue-400',
   2: 'text-amber-600 dark:text-amber-400',
   3: 'text-red-600 dark:text-red-400',
@@ -45,6 +45,10 @@ type Props = {
   projects: ProjectSummary[]
   /** Shows only this project's tasks, by milestone, as a part of its page. */
   project?: { id: string; milestones: Milestone[] }
+  /** Shows only tasks due on this date, as a part of the calendar. */
+  day?: string
+  /** The task whose form is open at first. */
+  openTask?: string
   onNavigate: (view: View) => void
   onOpenProject: (id: string) => void
   onLoaded: () => void
@@ -55,13 +59,24 @@ const rowAction =
 const deleteColor = 'hover:text-red-700 dark:hover:text-red-400'
 const doneText = 'text-neutral-500 line-through dark:text-neutral-400'
 
-export function Tasks({ view, tag, allTags, projects, project, onNavigate, onOpenProject, onLoaded }: Props) {
-  const list = `limit=500${view === 'all' ? '' : `&view=${view}`}${tag ? `&tag=${encodeURIComponent(tag)}` : ''}${project ? `&project_id=${project.id}` : ''}`
+export function Tasks({
+  view,
+  tag,
+  allTags,
+  projects,
+  project,
+  day,
+  openTask,
+  onNavigate,
+  onOpenProject,
+  onLoaded,
+}: Props) {
+  const list = `limit=500${view === 'all' ? '' : `&view=${view}`}${tag ? `&tag=${encodeURIComponent(tag)}` : ''}${project ? `&project_id=${project.id}` : ''}${day ? `&due_from=${day}&due_to=${day}` : ''}`
   const [shownList, setShownList] = useState(list)
   const [tasks, setTasks] = useState<Task[]>()
   const [version, setVersion] = useState(0)
   const [adding, setAdding] = useState(false)
-  const [editing, setEditing] = useState<string>()
+  const [editing, setEditing] = useState(openTask)
   const [addingTo, setAddingTo] = useState<string>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -116,7 +131,7 @@ export function Tasks({ view, tag, allTags, projects, project, onNavigate, onOpe
   async function add(fields: TaskFields) {
     const saved = await run(() => api('POST', '/tasks', fields))
     // Never let a new task vanish because the current view doesn't include it.
-    const inView = view === 'all' || (fields.due_on && viewOfDate(fields.due_on) === view)
+    const inView = day ? fields.due_on === day : view === 'all' || (fields.due_on && viewOfDate(fields.due_on) === view)
     const inTag = !tag || fields.tags.some((name) => name.toLowerCase() === tag.toLowerCase())
     if (saved && !(inView && inTag)) onNavigate('all')
     return saved
@@ -141,7 +156,7 @@ export function Tasks({ view, tag, allTags, projects, project, onNavigate, onOpe
     )
   }
 
-  const grouped = project !== undefined || (view === 'all' && !tag)
+  const grouped = project !== undefined || (view === 'all' && !tag && !day)
 
   function subtaskRow(subtask: Subtask) {
     const done = subtask.completed_at !== null
@@ -338,8 +353,8 @@ export function Tasks({ view, tag, allTags, projects, project, onNavigate, onOpe
   const unsorted = rows.filter(({ task }) => !sections.some((section) => section.has(task)))
 
   return (
-    <div className={project ? '' : 'mx-auto max-w-2xl'}>
-      {!project && (
+    <div className={project || day ? '' : 'mx-auto max-w-2xl'}>
+      {!project && !day && (
         <PageHeader
           title={tag ?? VIEWS[view].label}
           subtitle={
@@ -351,12 +366,12 @@ export function Tasks({ view, tag, allTags, projects, project, onNavigate, onOpe
       )}
 
       {view !== 'completed' && (
-        <div className={project ? '' : 'mt-5'}>
+        <div className={project || day ? '' : 'mt-5'}>
           {adding ? (
             <TaskForm
               label="New task"
               submitLabel="Add task"
-              initial={{ due_on: view === 'today' ? isoDate(new Date()) : null, tags: tag ? [tag] : [] }}
+              initial={{ due_on: day ?? (view === 'today' ? isoDate(new Date()) : null), tags: tag ? [tag] : [] }}
               allTags={allTags}
               projects={projects}
               project={project}
@@ -388,7 +403,7 @@ export function Tasks({ view, tag, allTags, projects, project, onNavigate, onOpe
       )}
 
       {!tasks && !error && <p className={`mt-6 animate-late text-sm ${quietText}`}>Loading…</p>}
-      {tasks?.length === 0 && !project && (
+      {tasks?.length === 0 && !project && !day && (
         <div className={`mt-16 flex animate-rise flex-col items-center gap-3 text-sm ${quietText}`}>
           <Icon name={tag ? 'tag' : view} className="size-12 text-neutral-300 dark:text-neutral-600" />
           <p>{tag ? 'No tasks have this tag any more.' : VIEWS[view].empty}</p>

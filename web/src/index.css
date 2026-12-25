@@ -26,6 +26,12 @@
     opacity: 0;
   }
 }
+@keyframes slide {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from));
+  }
+}
 @keyframes pop {
   40% {
     transform: scale(1.25);
