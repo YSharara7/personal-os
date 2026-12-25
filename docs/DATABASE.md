@@ -68,7 +68,7 @@ A habit has `name`, `color` and `days`, a JSON list of the weekdays it is planne
 
 ## Planned tables
 
-- **MVP:** `journal_entries`, `settings`
+- **MVP:** `settings`
 - **Then:** `goals`, `calendar_events`, `attachments`, `links`
 - **Health:** `metrics`, `measurements`, `sleep_sessions`, `exercises`, `workouts`, `workout_sets`
 - **Finance:** `accounts`, `transactions`, `categories`, `budgets`, `subscriptions`
