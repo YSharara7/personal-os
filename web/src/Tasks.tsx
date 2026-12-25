@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, message } from './api'
+import { formatDue, isoDate } from './dates'
 import { Icon } from './Icon'
 import { PageHeader } from './PageHeader'
 import { SubtaskInput } from './SubtaskInput'
@@ -30,27 +31,9 @@ const TICK_MS = 350
 /** Only the top of a list slides. Tracking hundreds of rows makes every change stutter. */
 const ANIMATED_ROWS = 30
 
-/** The local date as YYYY-MM-DD, which is how Swedish writes dates. */
-const isoDate = (date: Date) => date.toLocaleDateString('sv-SE')
-
 function viewOfDate(due: string): View {
   const today = isoDate(new Date())
   return due === today ? 'today' : due > today ? 'upcoming' : 'overdue'
-}
-
-function formatDate(due: string) {
-  const date = new Date(`${due}T00:00`)
-  const now = new Date()
-  // Rounded, because a day is 23 or 25 hours long when the clocks change.
-  const days = Math.round(
-    (date.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 864e5,
-  )
-  if (days === 0) return 'Today'
-  if (days === 1) return 'Tomorrow'
-  if (days === -1) return 'Yesterday'
-  if (days > 1 && days < 7) return date.toLocaleDateString(undefined, { weekday: 'long' })
-  const year = date.getFullYear() === now.getFullYear() ? undefined : 'numeric'
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year })
 }
 
 type Props = {
@@ -249,7 +232,7 @@ export function Tasks({ view, tag, allTags, onNavigate, onLoaded }: Props) {
                       >
                         <Icon name="upcoming" className="size-3.5" />
                         {when === 'overdue' && 'Overdue · '}
-                        {formatDate(task.due_on)}
+                        {formatDue(task.due_on, task.due_time)}
                       </span>
                     )}
                     {task.priority && (

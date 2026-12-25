@@ -33,10 +33,11 @@ This installs PersonalOS for the current user and adds it to the Start menu. Run
 
 ```
 uv run --directory backend pytest
+pnpm --dir web test
 pnpm --dir web build
 ```
 
-The second command also type-checks the interface.
+The last command also type-checks the interface.
 
 ## Development with live reload
 

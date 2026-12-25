@@ -34,6 +34,11 @@ def get_task(task_id: uuid.UUID, db: Db) -> Task:
 FoundTask = Annotated[Task, Depends(get_task)]
 
 
+def check_due_time(task: Task) -> None:
+    if task.due_time is not None and task.due_on is None:
+        raise HTTPException(400, "A due time needs a due date")
+
+
 def find_or_make_tags(db: Session, names: list[str]) -> list[Tag]:
     tags = {}
     for name in names:
@@ -70,11 +75,12 @@ def list_tasks(
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
-    """Open tasks first, by due date, highest priority, then newest. Then completed ones, latest first."""
+    """Open tasks first, by due date and time, highest priority, then newest. Then completed ones, latest first."""
     order = (
         Task.completed_at.is_not(None),
         Task.completed_at.desc(),
         Task.due_on.asc().nulls_last(),
+        Task.due_time.asc().nulls_last(),
         Task.priority.desc().nulls_last(),
         Task.created_at.desc(),
         Task.id,
@@ -105,6 +111,7 @@ def count_tasks(db: Db):
 @router.post("", response_model=TaskOut, status_code=201)
 def create_task(body: TaskCreate, db: Db):
     task = Task(**body.model_dump(exclude={"tags"}), tags=find_or_make_tags(db, body.tags))
+    check_due_time(task)
     db.add(task)
     db.commit()
     return task
@@ -122,7 +129,7 @@ def create_subtask(body: SubtaskCreate, task: FoundTask, db: Db):
 
 @router.patch("/{task_id}", response_model=TaskOut)
 def update_task(body: TaskUpdate, task: FoundTask, db: Db):
-    if task.parent_id is not None and body.model_fields_set & {"due_on", "priority", "tags"}:
+    if task.parent_id is not None and body.model_fields_set & {"due_on", "due_time", "priority", "tags"}:
         raise HTTPException(400, "A subtask only has a title and can be completed")
     if body.title is not None:
         task.title = body.title
@@ -130,9 +137,12 @@ def update_task(body: TaskUpdate, task: FoundTask, db: Db):
         task.completed_at = None
     elif body.completed and task.completed_at is None:
         task.completed_at = utcnow()
-    # Null clears these two, so only a field that was sent counts.
-    for field in body.model_fields_set & {"due_on", "priority"}:
+    # Null clears these, so only a field that was sent counts.
+    for field in body.model_fields_set & {"due_on", "due_time", "priority"}:
         setattr(task, field, getattr(body, field))
+    if task.due_on is None and "due_time" not in body.model_fields_set:
+        task.due_time = None
+    check_due_time(task)
     if body.tags is not None:
         task.tags = find_or_make_tags(db, body.tags)
         delete_unused_tags(db)

@@ -26,6 +26,7 @@ Data principles, schema and migration rules.
 | `title` | text | 1 to 500 characters, checked by the API |
 | `completed_at` | UTC datetime, nullable | Null means open |
 | `due_on` | date, nullable | A calendar day with no time or zone |
+| `due_time` | time, nullable | Clock time on the laptop, without a zone. Needs `due_on` |
 | `priority` | integer, nullable | 1 low, 2 medium, 3 high, checked by the API. Null means none |
 | `parent_id` | task id, nullable | Set on subtasks, one level deep. Deleting a task deletes its subtasks |
 

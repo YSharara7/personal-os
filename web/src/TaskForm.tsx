@@ -1,4 +1,7 @@
-import type { KeyboardEvent, SubmitEvent } from 'react'
+import { useState, type KeyboardEvent, type SubmitEvent } from 'react'
+import { formatDue } from './dates'
+import { nextDateFor, readTypedDate } from './typedDate'
+import { Icon } from './Icon'
 import { card, field, primaryButton, quietButton } from './ui'
 
 export const PRIORITIES = { 1: 'Low', 2: 'Medium', 3: 'High' } as const
@@ -6,6 +9,7 @@ export const PRIORITIES = { 1: 'Low', 2: 'Medium', 3: 'High' } as const
 export type TaskFields = {
   title: string
   due_on: string | null
+  due_time: string | null
   priority: keyof typeof PRIORITIES | null
   tags: string[]
 }
@@ -24,13 +28,29 @@ type Props = {
 export function TaskForm({ label, submitLabel, initial, allTags, busy, onSave, onCancel }: Props) {
   const tagChoices = [...new Set([...allTags, ...(initial?.tags ?? [])])]
 
+  const [title, setTitle] = useState(initial?.title ?? '')
+  const [chosenDate, setChosenDate] = useState(initial?.due_on ?? '')
+  // A phrase the user wants kept as plain text. Also any date-like words an existing task already has.
+  const [ignored, setIgnored] = useState(() => initial?.title && readTypedDate(initial.title, '', new Date())?.phrase)
+
+  function readTitle(text: string, date: string) {
+    const typed = readTypedDate(text, date, new Date())
+    return typed?.phrase === ignored ? undefined : typed
+  }
+  const typed = readTitle(title, chosenDate)
+
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
     const data = new FormData(form)
+    const date = String(data.get('due_on'))
+    const time = String(data.get('due_time'))
+    const found = readTitle(String(data.get('title')), date)
+    const due_time = found?.due_time ?? (time || null)
     const saved = await onSave({
-      title: String(data.get('title')),
-      due_on: String(data.get('due_on')) || null,
+      title: found?.title ?? String(data.get('title')),
+      due_on: found?.due_on ?? (date || (due_time && nextDateFor(due_time, new Date()))),
+      due_time,
       priority: (Number(data.get('priority')) || null) as TaskFields['priority'],
       tags: [...data.getAll('tags'), ...String(data.get('new_tags')).split(',')]
         .map((tag) => String(tag).trim())
@@ -38,6 +58,9 @@ export function TaskForm({ label, submitLabel, initial, allTags, busy, onSave, o
     })
     if (saved) {
       form.reset()
+      setTitle('')
+      setChosenDate('')
+      setIgnored(undefined)
       form.querySelector('input')?.focus()
     }
   }
@@ -56,7 +79,8 @@ export function TaskForm({ label, submitLabel, initial, allTags, busy, onSave, o
       <input
         name="title"
         aria-label="Title"
-        placeholder="What do you need to do?"
+        placeholder="Try: Call mum tomorrow at 6pm"
+        onChange={(e) => setTitle(e.target.value)}
         autoFocus
         required
         pattern=".*\S.*"
@@ -65,6 +89,23 @@ export function TaskForm({ label, submitLabel, initial, allTags, busy, onSave, o
         defaultValue={initial?.title}
         className="w-full bg-transparent px-1 pb-3 font-medium outline-none placeholder:font-normal placeholder:text-neutral-500 dark:placeholder:text-neutral-400"
       />
+      <div aria-live="polite">
+        {typed && (
+          <p className="mb-3 ml-1 flex w-fit animate-rise items-center gap-1.5 rounded-md bg-blue-100 py-1 pr-1 pl-2 text-xs text-blue-800 dark:bg-blue-950 dark:text-blue-200">
+            <Icon name="upcoming" className="size-3.5" />
+            Due {formatDue(typed.due_on, typed.due_time)}
+            <button
+              type="button"
+              aria-label={`Keep "${typed.phrase}" as text`}
+              title={`Keep "${typed.phrase}" as text`}
+              onClick={() => setIgnored(typed.phrase)}
+              className="cursor-pointer rounded p-0.5 hover:bg-blue-200 dark:hover:bg-blue-900"
+            >
+              <Icon name="close" className="size-3.5" />
+            </button>
+          </p>
+        )}
+      </div>
       {tagChoices.length > 0 && (
         <div role="group" aria-label="Tags" className="mb-3 flex flex-wrap gap-1.5 px-1">
           {tagChoices.map((tag) => (
@@ -91,6 +132,14 @@ export function TaskForm({ label, submitLabel, initial, allTags, busy, onSave, o
           aria-label="Due date"
           max="9999-12-31"
           defaultValue={initial?.due_on ?? ''}
+          onChange={(e) => setChosenDate(e.target.value)}
+          className={field}
+        />
+        <input
+          name="due_time"
+          type="time"
+          aria-label="Due time"
+          defaultValue={initial?.due_time?.slice(0, 5) ?? ''}
           className={field}
         />
         <select name="priority" aria-label="Priority" defaultValue={initial?.priority ?? ''} className={field}>

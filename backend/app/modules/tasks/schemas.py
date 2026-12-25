@@ -1,10 +1,17 @@
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
 
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+def without_zone(value: time) -> time:
+    if value.tzinfo is not None:
+        raise ValueError("must be a local time without a time zone")
+    return value
+
+
+LocalTime = Annotated[time, AfterValidator(without_zone)]
 # No commas, because the interface separates new tags with them.
 TagName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50, pattern=r"^[^,]*$")]
 TagNames = Annotated[list[TagName], Field(max_length=20)]
@@ -17,6 +24,7 @@ class TaskCreate(BaseModel):
 
     title: Title
     due_on: date | None = None
+    due_time: LocalTime | None = None
     priority: Priority | None = None
     tags: TagNames = []
 
@@ -33,6 +41,7 @@ class TaskUpdate(BaseModel):
     title: Title | None = None
     completed: bool | None = None
     due_on: date | None = None
+    due_time: LocalTime | None = None
     priority: Priority | None = None
     tags: TagNames | None = None
 
@@ -52,6 +61,7 @@ class TaskOut(BaseModel):
     title: str
     completed_at: datetime | None
     due_on: date | None
+    due_time: time | None
     priority: Priority | None
     tags: list[Annotated[str, BeforeValidator(lambda tag: getattr(tag, "name", tag))]]
     subtasks: list[SubtaskOut]

@@ -120,6 +120,23 @@ def test_due_date_and_priority_change_only_when_sent(client):
     assert (cleared["title"], cleared["due_on"], cleared["priority"]) == ("B", None, None)
 
 
+def test_due_time_needs_a_date_and_orders_the_day(client):
+    for title, due_time in [("any time", None), ("evening", "18:00"), ("morning", "09:00")]:
+        client.post(TASKS, json={"title": title, "due_on": "2026-01-01", "due_time": due_time})
+    tasks = client.get(TASKS).json()
+    assert [(t["title"], t["due_time"]) for t in tasks] == [
+        ("morning", "09:00:00"),
+        ("evening", "18:00:00"),
+        ("any time", None),
+    ]
+    url = f"{TASKS}/{tasks[0]['id']}"
+    assert client.patch(url, json={"due_on": None, "due_time": "10:00"}).status_code == 400
+    assert client.get(TASKS).json()[0]["due_time"] == "09:00:00"
+    assert client.patch(url, json={"due_on": None}).json()["due_time"] is None
+    assert client.post(TASKS, json={"title": "a", "due_time": "09:00"}).status_code == 400
+    assert client.post(TASKS, json={"title": "a", "due_on": "2026-01-01", "due_time": "09:00Z"}).status_code == 422
+
+
 def test_upgrading_keeps_existing_tasks(tmp_path, monkeypatch):
     monkeypatch.setenv("PERSONALOS_DATA_DIR", str(tmp_path))
     engine = make_engine()
