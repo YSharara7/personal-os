@@ -13,6 +13,7 @@ pnpm --dir "$root\web" build
 Assert-Success 'Building the interface'
 
 uv run --project "$root\backend" pyinstaller --noconfirm --log-level WARN --windowed --name PersonalOS `
+    --icon "$root\desktop\icon.ico" `
     --distpath "$root\desktop\dist" --workpath "$root\desktop\build" --specpath "$root\desktop\build" `
     --paths "$root\backend" `
     --add-data "$root\backend\migrations;migrations" `
