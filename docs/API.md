@@ -40,7 +40,7 @@ REST under `/api/v1`. While the app runs, `/docs` on its address shows the full 
 | `DELETE /photos/{id}` | Delete |
 | `GET /habits` | All habits, oldest first, with `streak`, `longest_streak` and `done_on`, the days done in the last 26 weeks |
 | `POST /habits` | Create: `name`, optional `days` (weekdays it is planned for, 0 is Monday; every day by default). It gets the next color |
-| `PATCH /habits/{id}` | Change `name`, `days` or `color` |
+| `PATCH /habits/{id}` | Change `name`, `days`, `color` or `on_home` (at most 6 habits) |
 | `DELETE /habits/{id}` | Delete with its history |
 | `PUT /habits/{id}/logs/{date}` | Mark a day as done. Not possible for a day to come |
 | `DELETE /habits/{id}/logs/{date}` | Mark a day as not done |

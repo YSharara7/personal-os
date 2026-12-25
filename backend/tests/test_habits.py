@@ -68,3 +68,13 @@ def test_change_and_delete(client):
     assert client.get(HABITS).json() == []
     with client.app.state.engine.connect() as connection:
         assert connection.scalar(text("SELECT count(*) FROM habit_logs")) == 0
+
+
+def test_the_home_page_shows_six_habits_at_most(client):
+    habits = [client.post(HABITS, json={"name": str(n)}).json() for n in range(7)]
+    assert [habit["on_home"] for habit in habits] == [True] * 6 + [False]
+    first, last = (f"{HABITS}/{habit['id']}" for habit in (habits[0], habits[6]))
+    assert client.patch(last, json={"on_home": True}).status_code == 400
+    assert client.patch(first, json={"on_home": True}).status_code == 200
+    assert client.patch(first, json={"on_home": False}).json()["on_home"] is False
+    assert client.patch(last, json={"on_home": True}).json()["on_home"] is True

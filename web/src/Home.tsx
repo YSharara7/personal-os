@@ -1,7 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { api, message } from './api'
 import { addDays, formatDate, formatDue, formatTime, isoDate, weekday } from './dates'
-import { Ring, type Habit } from './Habits'
+import { COLORS, Confetti, Ring, type Habit } from './Habits'
 import { Icon, type IconName } from './Icon'
 import { Progress } from './Progress'
 import { classesOn, type ProjectSummary } from './projectTypes'
@@ -19,33 +19,40 @@ type AreaProps = {
   color: string
   onOpen: (area: Area) => void
   children: ReactNode
+  /** Controls, which can't be inside the button that opens the area. */
+  controls?: ReactNode
 }
 
 /** One place on the map. It shares its transition name with the section's page, so that it grows into it. */
-function AreaCard({ area, title, icon, color, onOpen, children }: AreaProps) {
+function AreaCard({ area, title, icon, color, onOpen, children, controls }: AreaProps) {
   return (
-    <button
-      aria-labelledby={`${area}-title`}
-      aria-describedby={`${area}-facts`}
-      onClick={() => onOpen(area)}
+    <div
       style={{ viewTransitionName: `area-${area}` }}
-      className={`zoom group block w-full cursor-pointer p-5 text-left transition hover:-translate-y-1 hover:shadow-lg ${card}`}
+      className={`zoom group relative transition hover:-translate-y-1 hover:shadow-lg ${card}`}
     >
-      <span className="flex items-center gap-3">
-        <span className={`rounded-lg p-2 transition-transform group-hover:scale-110 ${color}`}>
-          <Icon name={icon} />
+      <button
+        aria-labelledby={`${area}-title`}
+        aria-describedby={`${area}-facts`}
+        onClick={() => onOpen(area)}
+        className="block w-full cursor-pointer rounded-lg p-5 text-left"
+      >
+        <span className="flex items-center gap-3">
+          <span className={`rounded-lg p-2 transition-transform group-hover:scale-110 ${color}`}>
+            <Icon name={icon} />
+          </span>
+          <span id={`${area}-title`} className="flex-1 font-semibold">
+            {title}
+          </span>
+          <span aria-hidden className={`transition-transform group-hover:translate-x-1 ${quietText}`}>
+            →
+          </span>
         </span>
-        <span id={`${area}-title`} className="flex-1 font-semibold">
-          {title}
+        <span id={`${area}-facts`} className="mt-4 block text-sm">
+          {children}
         </span>
-        <span aria-hidden className={`transition-transform group-hover:translate-x-1 ${quietText}`}>
-          →
-        </span>
-      </span>
-      <span id={`${area}-facts`} className="mt-4 block text-sm">
-        {children}
-      </span>
-    </button>
+      </button>
+      {controls}
+    </div>
   )
 }
 
@@ -67,6 +74,7 @@ export function Home({ projects, projectsError, backupProblem, onOpen, reload }:
   const [habits, setHabits] = useState<Habit[]>()
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
+  const [celebrations, setCelebrations] = useState(0)
 
   const now = new Date()
   const today = isoDate(now)
@@ -110,6 +118,7 @@ export function Home({ projects, projectsError, backupProblem, onOpen, reload }:
   const nextTasks = [...dueToday, ...overdue].slice(0, 4)
   const planned = habits?.filter((habit) => habit.days.includes(weekday(now))) ?? []
   const habitsLeft = planned.filter((habit) => !habit.done_on.includes(today))
+  const shownHabits = planned.filter((habit) => habit.on_home)
   const topStreak = Math.max(0, ...(habits ?? []).map((habit) => habit.streak))
   const building = projects?.filter(({ kind, status }) => kind === 'project' && status !== 'done') ?? []
   const classes = projects?.filter(({ kind, status }) => kind === 'class' && status !== 'done') ?? []
@@ -125,6 +134,21 @@ export function Home({ projects, projectsError, backupProblem, onOpen, reload }:
   ].sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99'))
   const [quote, author] = quoteOf(now)
   const problem = error || projectsError
+
+  async function toggle(habit: Habit) {
+    const done = habit.done_on.includes(today)
+    const replace = (saved: Habit) => setHabits((current) => current?.map((h) => (h.id === saved.id ? saved : h)))
+    // Show the tick at once, and take it back if saving fails.
+    replace({ ...habit, done_on: done ? habit.done_on.filter((d) => d !== today) : [...habit.done_on, today] })
+    if (!done && habitsLeft.length === 1) setCelebrations((count) => count + 1)
+    try {
+      replace(await api<Habit>(done ? 'DELETE' : 'PUT', `/habits/${habit.id}/logs/${today}`))
+      setError('')
+    } catch (e) {
+      replace(habit)
+      setError(message(e))
+    }
+  }
 
   return (
     <div className="relative m-auto w-full max-w-6xl">
@@ -324,6 +348,36 @@ export function Home({ projects, projectsError, backupProblem, onOpen, reload }:
             icon="habits"
             color="bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300"
             onOpen={onOpen}
+            controls={
+              <>
+                {celebrations > 0 && <Confetti key={celebrations} />}
+                {shownHabits.length > 0 && (
+                  <ul aria-label="Habits for today" className="-mt-3 px-3 pb-4 text-sm">
+                    {shownHabits.map((habit) => {
+                      const done = habit.done_on.includes(today)
+                      return (
+                        <li key={habit.id}>
+                          <label className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-700">
+                            <input
+                              type="checkbox"
+                              checked={done}
+                              onChange={() => void toggle(habit)}
+                              style={{ '--check-color': COLORS[habit.color] } as CSSProperties}
+                              className="round-check text-(--check-color) dark:brightness-125"
+                            />
+                            <span
+                              className={`min-w-0 truncate transition-colors ${done ? `line-through ${quietText}` : ''}`}
+                            >
+                              {habit.name}
+                            </span>
+                          </label>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </>
+            }
           >
             {planned.length > 0 && (
               <span className="mb-3 flex items-center gap-4">
@@ -341,15 +395,6 @@ export function Home({ projects, projectsError, backupProblem, onOpen, reload }:
                   </span>
                 </span>
               </span>
-            )}
-            {habitsLeft.slice(0, 4).map((habit) => (
-              <span key={habit.id} className="mt-1.5 flex items-center gap-2">
-                <span aria-hidden className="size-3 shrink-0 rounded-full border-2 border-neutral-400" />
-                <span className="truncate">{habit.name}</span>
-              </span>
-            ))}
-            {habitsLeft.length > 4 && (
-              <span className={`mt-1.5 block ${quietText}`}>{habitsLeft.length - 4} more to do</span>
             )}
             {habits && habitsLeft.length === 0 && (
               <span className={quietText}>

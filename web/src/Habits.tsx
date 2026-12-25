@@ -7,7 +7,7 @@ import { PageHeader } from './PageHeader'
 import { animate, card, errorText, field, primaryButton, quietButton, quietText } from './ui'
 
 // Dark enough for white text on top.
-const COLORS = {
+export const COLORS = {
   blue: '#2563eb',
   green: '#15803d',
   orange: '#c2410c',
@@ -23,6 +23,8 @@ export type Habit = {
   name: string
   days: number[]
   color: Color
+  /** Shown on the home page, which has room for MAX_ON_HOME. */
+  on_home: boolean
   streak: number
   longest_streak: number
   done_on: string[]
@@ -32,6 +34,8 @@ const longDate = (date: Date) => date.toLocaleDateString(undefined, { weekday: '
 
 /** The API sends this many weeks. */
 const WEEKS = 26
+/** The API refuses more. */
+const MAX_ON_HOME = 6
 
 /** One box a day: a column for each week, Monday on top. */
 function History({ habit, now }: { habit: Habit; now: Date }) {
@@ -95,7 +99,7 @@ export function Ring({ done, total }: { done: number; total: number }) {
   )
 }
 
-function Confetti() {
+export function Confetti() {
   const [pieces] = useState(() =>
     Array.from({ length: 36 }, (_, index) => ({
       backgroundColor: Object.values(COLORS)[index % 7],
@@ -156,6 +160,7 @@ export function Habits() {
   const lastWeek = Array.from({ length: 7 }, (_, index) => addDays(now, index - 6))
   const planned = habits?.filter((habit) => habit.days.includes(weekday(now))) ?? []
   const left = planned.filter((habit) => !habit.done_on.includes(today))
+  const homeIsFull = (habits?.filter((habit) => habit.on_home).length ?? 0) >= MAX_ON_HOME
   const best = habits?.reduce<Habit | undefined>((a, b) => (b.streak > (a?.streak ?? 0) ? b : a), undefined)
 
   const replace = (saved: Habit) => setHabits((current) => current?.map((h) => (h.id === saved.id ? saved : h)))
@@ -353,6 +358,19 @@ export function Habits() {
                       />
                     ))}
                   </div>
+                  <label className="flex w-fit items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={habit.on_home}
+                      disabled={homeIsFull && !habit.on_home}
+                      onChange={(e) => update(habit, { on_home: e.target.checked })}
+                      className="size-4 accent-blue-600"
+                    />
+                    Show on the home page
+                    {homeIsFull && !habit.on_home && (
+                      <span className={quietText}>({MAX_ON_HOME} are shown already. Take one off first.)</span>
+                    )}
+                  </label>
                   {deleting === habit.id ? (
                     <span className="flex animate-rise flex-wrap items-center gap-1">
                       Delete it with its history?

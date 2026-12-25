@@ -66,7 +66,7 @@ A log entry has `project_id`, `happened_on` and `text`. A photo has `log_entry_i
 
 ### habits and habit_logs
 
-A habit has `name`, `color` and `days`, a JSON list of the weekdays it is planned for (0 is Monday). `habit_logs` has one row per habit and day done (`habit_id`, `done_on`), deleted with the habit. Streaks are calculated, not stored.
+A habit has `name`, `color`, `on_home` (whether the home page shows it, at most 6) and `days`, a JSON list of the weekdays it is planned for (0 is Monday). `habit_logs` has one row per habit and day done (`habit_id`, `done_on`), deleted with the habit. Streaks are calculated, not stored.
 
 ## Planned tables
 

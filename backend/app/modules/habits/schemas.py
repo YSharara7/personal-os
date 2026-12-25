@@ -25,6 +25,7 @@ class HabitUpdate(BaseModel):
     name: Name | None = None
     days: Days | None = None
     color: Color | None = None
+    on_home: bool | None = None
 
 
 class HabitOut(BaseModel):
@@ -32,6 +33,7 @@ class HabitOut(BaseModel):
     name: str
     days: list[int]
     color: Color
+    on_home: bool
     streak: int
     longest_streak: int
     # Only the recent days, which is what the interface shows.

@@ -16,6 +16,7 @@ Db = Annotated[Session, Depends(get_session)]
 
 # 26 weeks, which is what the interface draws.
 RECENT_DAYS = 182
+MAX_ON_HOME = 6
 
 
 def get_habit(habit_id: uuid.UUID, db: Db) -> Habit:
@@ -26,6 +27,10 @@ def get_habit(habit_id: uuid.UUID, db: Db) -> Habit:
 
 
 FoundHabit = Annotated[Habit, Depends(get_habit)]
+
+
+def home_is_full(db: Session) -> bool:
+    return db.scalar(select(func.count(Habit.id)).where(Habit.on_home)) >= MAX_ON_HOME
 
 
 def describe(db: Session, habit: Habit) -> HabitOut:
@@ -39,6 +44,7 @@ def describe(db: Session, habit: Habit) -> HabitOut:
         name=habit.name,
         days=habit.days,
         color=habit.color,
+        on_home=habit.on_home,
         streak=current,
         longest_streak=longest,
         done_on=recent,
@@ -54,7 +60,8 @@ def list_habits(db: Db):
 @router.post("", response_model=HabitOut, status_code=201)
 def create_habit(body: HabitCreate, db: Db):
     # Each new habit gets the next color, so they are easy to tell apart.
-    habit = Habit(**body.model_dump(), color=COLORS[db.scalar(select(func.count(Habit.id))) % len(COLORS)])
+    color = COLORS[db.scalar(select(func.count(Habit.id))) % len(COLORS)]
+    habit = Habit(**body.model_dump(), color=color, on_home=not home_is_full(db))
     db.add(habit)
     db.commit()
     return describe(db, habit)
@@ -62,6 +69,8 @@ def create_habit(body: HabitCreate, db: Db):
 
 @router.patch("/{habit_id}", response_model=HabitOut)
 def update_habit(body: HabitUpdate, habit: FoundHabit, db: Db):
+    if body.on_home and not habit.on_home and home_is_full(db):
+        raise HTTPException(400, f"The home page shows {MAX_ON_HOME} habits at most")
     for field, value in body.model_dump(exclude_none=True).items():
         setattr(habit, field, value)
     db.commit()

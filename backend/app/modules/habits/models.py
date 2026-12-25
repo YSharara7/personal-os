@@ -21,6 +21,7 @@ class Habit(Base):
     # Weekdays it is planned for, from 0 (Monday) to 6 (Sunday).
     days: Mapped[list[int]] = mapped_column(JSON)
     color: Mapped[str]
+    on_home: Mapped[bool]
 
 
 def streaks(done: set[date], days: list[int], today: date) -> tuple[int, int]:
