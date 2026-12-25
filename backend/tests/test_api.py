@@ -138,4 +138,8 @@ def test_upgrading_keeps_existing_tasks(tmp_path, monkeypatch):
 
 def test_migrations_match_the_models(client):
     with client.app.state.engine.connect() as connection:
-        assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
+        differences = compare_metadata(MigrationContext.configure(connection), Base.metadata)
+        # SQLAlchemy can't read the ON DELETE of a key added with ALTER TABLE, so check parent_id by hand.
+        assert [d for d in differences if "fk" not in d[0] or d[1].column_keys != ["parent_id"]] == []
+        [key] = connection.exec_driver_sql("PRAGMA foreign_key_list(tasks)").mappings()
+        assert (key["from"], key["table"], key["to"], key["on_delete"]) == ("parent_id", "tasks", "id", "CASCADE")

@@ -3,14 +3,24 @@ from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.db import get_session, utcnow
-from app.modules.tasks.models import Task
-from app.modules.tasks.schemas import TaskCounts, TaskCreate, TaskOut, TaskUpdate, View
+from app.modules.tasks.models import Tag, Task, task_tags
+from app.modules.tasks.schemas import (
+    SubtaskCreate,
+    SubtaskOut,
+    TagOut,
+    TaskCounts,
+    TaskCreate,
+    TaskOut,
+    TaskUpdate,
+    View,
+)
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
+tags_router = APIRouter(prefix="/tags", tags=["tags"])
 Db = Annotated[Session, Depends(get_session)]
 
 
@@ -24,16 +34,31 @@ def get_task(task_id: uuid.UUID, db: Db) -> Task:
 FoundTask = Annotated[Task, Depends(get_task)]
 
 
+def find_or_make_tags(db: Session, names: list[str]) -> list[Tag]:
+    tags = {}
+    for name in names:
+        if name.lower() not in tags:
+            tags[name.lower()] = db.scalar(select(Tag).where(Tag.name == name)) or Tag(name=name)
+    return list(tags.values())
+
+
+def delete_unused_tags(db: Session) -> None:
+    db.flush()
+    db.execute(delete(Tag).where(Tag.id.not_in(select(task_tags.c.tag_id))))
+
+
 def view_filters() -> dict[View | None, tuple]:
+    """Main tasks only: subtasks are shown inside their task."""
     # The server runs on the user's laptop, so its local date is the user's date.
     today = date.today()
-    is_open = Task.completed_at.is_(None)
+    is_main = Task.parent_id.is_(None)
+    is_open = is_main & Task.completed_at.is_(None)
     return {
-        None: (),
+        None: (is_main,),
         "today": (is_open, Task.due_on == today),
         "upcoming": (is_open, Task.due_on > today),
         "overdue": (is_open, Task.due_on < today),
-        "completed": (Task.completed_at.is_not(None),),
+        "completed": (is_main, Task.completed_at.is_not(None)),
     }
 
 
@@ -41,6 +66,7 @@ def view_filters() -> dict[View | None, tuple]:
 def list_tasks(
     db: Db,
     view: View | None = None,
+    tag: str | None = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
@@ -54,6 +80,9 @@ def list_tasks(
         Task.id,
     )
     query = select(Task).where(*view_filters()[view]).order_by(*order)
+    query = query.options(selectinload(Task.tags), selectinload(Task.subtasks))
+    if tag is not None:
+        query = query.where(Task.tags.any(Tag.name == tag))
     return db.scalars(query.limit(limit).offset(offset)).all()
 
 
@@ -66,7 +95,7 @@ def count_tasks(db: Db):
         return db.scalar(select(func.count()).select_from(Task).where(*where))
 
     return TaskCounts(
-        all=count(Task.completed_at.is_(None)),
+        all=count(*filters[None], Task.completed_at.is_(None)),
         today=count(*filters["today"]),
         upcoming=count(*filters["upcoming"]),
         overdue=count(*filters["overdue"]),
@@ -75,14 +104,26 @@ def count_tasks(db: Db):
 
 @router.post("", response_model=TaskOut, status_code=201)
 def create_task(body: TaskCreate, db: Db):
-    task = Task(**body.model_dump())
+    task = Task(**body.model_dump(exclude={"tags"}), tags=find_or_make_tags(db, body.tags))
     db.add(task)
     db.commit()
     return task
 
 
+@router.post("/{task_id}/subtasks", response_model=SubtaskOut, status_code=201)
+def create_subtask(body: SubtaskCreate, task: FoundTask, db: Db):
+    if task.parent_id is not None:
+        raise HTTPException(400, "A subtask can't have subtasks")
+    subtask = Task(title=body.title, parent_id=task.id)
+    db.add(subtask)
+    db.commit()
+    return subtask
+
+
 @router.patch("/{task_id}", response_model=TaskOut)
 def update_task(body: TaskUpdate, task: FoundTask, db: Db):
+    if task.parent_id is not None and body.model_fields_set & {"due_on", "priority", "tags"}:
+        raise HTTPException(400, "A subtask only has a title and can be completed")
     if body.title is not None:
         task.title = body.title
     if body.completed is False:
@@ -92,11 +133,24 @@ def update_task(body: TaskUpdate, task: FoundTask, db: Db):
     # Null clears these two, so only a field that was sent counts.
     for field in body.model_fields_set & {"due_on", "priority"}:
         setattr(task, field, getattr(body, field))
+    if body.tags is not None:
+        task.tags = find_or_make_tags(db, body.tags)
+        delete_unused_tags(db)
     db.commit()
     return task
 
 
 @router.delete("/{task_id}", status_code=204)
 def delete_task(task: FoundTask, db: Db):
+    """Deletes its subtasks too."""
     db.delete(task)
+    delete_unused_tags(db)
     db.commit()
+
+
+@tags_router.get("", response_model=list[TagOut])
+def list_tags(db: Db):
+    """Every tag in use, by name."""
+    open_tasks = func.count(Task.id).filter(Task.completed_at.is_(None))
+    query = select(Tag.name, open_tasks.label("open_tasks")).join(Task.tags).group_by(Tag.id).order_by(Tag.name)
+    return db.execute(query).mappings().all()

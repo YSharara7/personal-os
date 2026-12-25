@@ -2,9 +2,12 @@ import uuid
 from datetime import date, datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
 
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+# No commas, because the interface separates new tags with them.
+TagName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50, pattern=r"^[^,]*$")]
+TagNames = Annotated[list[TagName], Field(max_length=20)]
 Priority = Literal[1, 2, 3]  # low, medium, high
 View = Literal["today", "upcoming", "overdue", "completed"]
 
@@ -15,6 +18,13 @@ class TaskCreate(BaseModel):
     title: Title
     due_on: date | None = None
     priority: Priority | None = None
+    tags: TagNames = []
+
+
+class SubtaskCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: Title
 
 
 class TaskUpdate(BaseModel):
@@ -24,6 +34,15 @@ class TaskUpdate(BaseModel):
     completed: bool | None = None
     due_on: date | None = None
     priority: Priority | None = None
+    tags: TagNames | None = None
+
+
+class SubtaskOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    title: str
+    completed_at: datetime | None
 
 
 class TaskOut(BaseModel):
@@ -34,6 +53,8 @@ class TaskOut(BaseModel):
     completed_at: datetime | None
     due_on: date | None
     priority: Priority | None
+    tags: list[Annotated[str, BeforeValidator(lambda tag: getattr(tag, "name", tag))]]
+    subtasks: list[SubtaskOut]
     created_at: datetime
     updated_at: datetime
 
@@ -43,3 +64,8 @@ class TaskCounts(BaseModel):
     today: int
     upcoming: int
     overdue: int
+
+
+class TagOut(BaseModel):
+    name: str
+    open_tasks: int

@@ -5,12 +5,15 @@ import { Icon } from './Icon'
 import { Tasks, VIEWS, type View } from './Tasks'
 
 type Page = View | 'backups'
+type Tag = { name: string; open_tasks: number }
 type Counts = Record<Exclude<View, 'completed'>, number>
 
 const TASK_PAGES: View[] = ['today', 'upcoming', 'overdue', 'all', 'completed']
 
 export function App() {
   const [page, setPage] = useState<Page>('all')
+  const [tag, setTag] = useState<string>()
+  const [tags, setTags] = useState<Tag[]>([])
   const [counts, setCounts] = useState<Counts>()
   const [status, setStatus] = useState<BackupStatus>()
   const [statusError, setStatusError] = useState('')
@@ -18,6 +21,7 @@ export function App() {
   // The counts are a hint. If they can't load, the task list itself reports the problem.
   const loadCounts = useCallback(() => {
     api<Counts>('GET', '/tasks/counts').then(setCounts, () => setCounts(undefined))
+    api<Tag[]>('GET', '/tags').then(setTags, () => setTags([]))
   }, [])
 
   const loadStatus = useCallback(async () => {
@@ -45,16 +49,21 @@ export function App() {
           ? 'Not in cloud'
           : ''
 
-  function navItem(key: Page, label: string, extra: ReactNode) {
+  function open(nextPage: Page, nextTag?: string) {
+    setPage(nextPage)
+    setTag(nextTag)
+  }
+
+  function navItem(key: Page, label: string, extra: ReactNode, itemTag?: string) {
     return (
       <button
-        key={key}
-        aria-current={key === page ? 'page' : undefined}
-        onClick={() => setPage(key)}
+        key={itemTag ? `tag ${itemTag}` : key}
+        aria-current={key === page && itemTag === tag ? 'page' : undefined}
+        onClick={() => open(key, itemTag)}
         className="group flex w-full cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 text-left transition-colors hover:bg-neutral-200/60 aria-[current=page]:bg-blue-100 aria-[current=page]:font-medium aria-[current=page]:text-blue-800 dark:hover:bg-neutral-800 dark:aria-[current=page]:bg-blue-950 dark:aria-[current=page]:text-blue-200"
       >
-        <Icon name={key} className="size-4.5" />
-        <span className="flex-1">{label}</span>
+        <Icon name={itemTag ? 'tag' : key} className="size-4.5" />
+        <span className="min-w-0 flex-1 truncate">{label}</span>
         {extra}
       </button>
     )
@@ -79,6 +88,21 @@ export function App() {
               ) : null,
             )
           })}
+          {tags.length > 0 && (
+            <>
+              <h2 className="px-2.5 pt-5 pb-1 text-xs font-semibold text-neutral-600 dark:text-neutral-400">Tags</h2>
+              {tags.map(({ name, open_tasks }) =>
+                navItem(
+                  'all',
+                  name,
+                  open_tasks > 0 && (
+                    <span className="text-xs text-neutral-600 tabular-nums dark:text-neutral-400">{open_tasks}</span>
+                  ),
+                  name,
+                ),
+              )}
+            </>
+          )}
           <div className="mt-auto pt-4">
             {navItem(
               'backups',
@@ -94,7 +118,7 @@ export function App() {
         {page === 'backups' ? (
           <Backups status={status} loadError={statusError} reload={loadStatus} />
         ) : (
-          <Tasks view={page} onNavigate={setPage} onLoaded={loadCounts} />
+          <Tasks view={page} tag={tag} allTags={tags.map((t) => t.name)} onNavigate={open} onLoaded={loadCounts} />
         )}
       </main>
     </div>

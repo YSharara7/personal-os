@@ -27,10 +27,15 @@ Data principles, schema and migration rules.
 | `completed_at` | UTC datetime, nullable | Null means open |
 | `due_on` | date, nullable | A calendar day with no time or zone |
 | `priority` | integer, nullable | 1 low, 2 medium, 3 high, checked by the API. Null means none |
+| `parent_id` | task id, nullable | Set on subtasks, one level deep. Deleting a task deletes its subtasks |
+
+### tags
+
+`name` is unique, ignoring case. `task_tags` links tags to tasks. A tag is deleted when no task uses it.
 
 ## Planned tables
 
-- **MVP:** `projects`, `tasks.parent_id`, `tags`, `habits`, `habit_logs`, `journal_entries`, `settings`
+- **MVP:** `projects`, `habits`, `habit_logs`, `journal_entries`, `settings`
 - **Then:** `goals`, `milestones`, `calendar_events`, `attachments`, `links`
 - **Health:** `metrics`, `measurements`, `sleep_sessions`, `exercises`, `workouts`, `workout_sets`
 - **Finance:** `accounts`, `transactions`, `categories`, `budgets`, `subscriptions`

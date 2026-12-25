@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react'
 import { api, message } from './api'
 import { Icon } from './Icon'
 import { PageHeader } from './PageHeader'
+import { SubtaskInput } from './SubtaskInput'
 import { PRIORITIES, TaskForm, type TaskFields } from './TaskForm'
 import { animate, errorText, quietText } from './ui'
 
-type Task = TaskFields & { id: string; completed_at: string | null }
+type Subtask = { id: string; title: string; completed_at: string | null }
+type Task = TaskFields & Subtask & { subtasks: Subtask[] }
 
 export const VIEWS = {
   all: { label: 'All tasks', empty: 'No tasks yet. Add your first one above.' },
@@ -40,7 +42,9 @@ function formatDate(due: string) {
   const date = new Date(`${due}T00:00`)
   const now = new Date()
   // Rounded, because a day is 23 or 25 hours long when the clocks change.
-  const days = Math.round((date.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 864e5)
+  const days = Math.round(
+    (date.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 864e5,
+  )
   if (days === 0) return 'Today'
   if (days === 1) return 'Tomorrow'
   if (days === -1) return 'Yesterday'
@@ -49,19 +53,34 @@ function formatDate(due: string) {
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year })
 }
 
-type Props = { view: View; onNavigate: (view: View) => void; onLoaded: () => void }
+type Props = {
+  view: View
+  /** Shows only tasks with this tag. */
+  tag?: string
+  allTags: string[]
+  onNavigate: (view: View) => void
+  onLoaded: () => void
+}
 
-export function Tasks({ view, onNavigate, onLoaded }: Props) {
-  const [shownView, setShownView] = useState(view)
+const rowAction =
+  'mt-2 rounded-md p-1.5 text-neutral-500 opacity-0 transition hover:bg-neutral-200 dark:text-neutral-400 dark:hover:bg-neutral-700'
+const deleteColor = 'hover:text-red-700 dark:hover:text-red-400'
+const doneText = 'text-neutral-500 line-through dark:text-neutral-400'
+
+export function Tasks({ view, tag, allTags, onNavigate, onLoaded }: Props) {
+  const list = `limit=500${view === 'all' ? '' : `&view=${view}`}${tag ? `&tag=${encodeURIComponent(tag)}` : ''}`
+  const [shownList, setShownList] = useState(list)
   const [tasks, setTasks] = useState<Task[]>()
   const [version, setVersion] = useState(0)
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<string>()
+  const [addingTo, setAddingTo] = useState<string>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  if (view !== shownView) {
-    setShownView(view)
+  if (list !== shownList) {
+    setShownList(list)
+    setAddingTo(undefined)
     setTasks(undefined)
     setEditing(undefined)
     setError('')
@@ -70,7 +89,7 @@ export function Tasks({ view, onNavigate, onLoaded }: Props) {
   useEffect(() => {
     let stale = false
     // shortcut: shows the first 500 tasks of a view, add paging when a view can grow past that
-    api<Task[]>('GET', `/tasks?limit=500${view === 'all' ? '' : `&view=${view}`}`).then(
+    api<Task[]>('GET', `/tasks?${list}`).then(
       (loaded) => {
         if (stale) return
         animate(() => !stale && setTasks(loaded))
@@ -81,7 +100,7 @@ export function Tasks({ view, onNavigate, onLoaded }: Props) {
     return () => {
       stale = true
     }
-  }, [view, version, onLoaded])
+  }, [list, version, onLoaded])
 
   // The date may have changed, or another window may have edited tasks, while this one was in the background.
   useEffect(() => {
@@ -109,25 +128,75 @@ export function Tasks({ view, onNavigate, onLoaded }: Props) {
   async function add(fields: TaskFields) {
     const saved = await run(() => api('POST', '/tasks', fields))
     // Never let a new task vanish because the current view doesn't include it.
-    if (saved && view !== 'all' && !(fields.due_on && viewOfDate(fields.due_on) === view)) onNavigate('all')
+    const inView = view === 'all' || (fields.due_on && viewOfDate(fields.due_on) === view)
+    const inTag = !tag || fields.tags.some((name) => name.toLowerCase() === tag.toLowerCase())
+    if (saved && !(inView && inTag)) onNavigate('all')
     return saved
   }
 
-  async function save(id: string, fields: TaskFields) {
+  async function save(id: string, fields: Partial<TaskFields>) {
     const saved = await run(() => api('PATCH', `/tasks/${id}`, fields))
     if (saved) setEditing(undefined)
     return saved
   }
 
-  function toggle(task: Task, completed: boolean) {
+  function toggle(id: string, completed: boolean) {
     // Show the tick at once. The reload afterwards corrects it if saving failed.
     const completed_at = completed ? new Date().toISOString() : null
-    setTasks((current) => current?.map((t) => (t.id === task.id ? { ...t, completed_at } : t)))
+    const tick = <T extends Subtask>(item: T): T => (item.id === id ? { ...item, completed_at } : item)
+    setTasks((current) => current?.map((task) => ({ ...tick(task), subtasks: task.subtasks.map(tick) })))
     void run(() =>
       Promise.all([
-        api('PATCH', `/tasks/${task.id}`, { completed }),
+        api('PATCH', `/tasks/${id}`, { completed }),
         new Promise((resolve) => setTimeout(resolve, TICK_MS)),
       ]),
+    )
+  }
+
+  function subtaskRow(subtask: Subtask) {
+    const done = subtask.completed_at !== null
+    if (editing === subtask.id) {
+      return (
+        <li key={subtask.id}>
+          <SubtaskInput
+            label={`Edit ${subtask.title}`}
+            submitLabel="Save"
+            initial={subtask.title}
+            busy={busy}
+            onSave={(title) => save(subtask.id, { title })}
+            onCancel={() => setEditing(undefined)}
+          />
+        </li>
+      )
+    }
+    return (
+      <li key={subtask.id} className="group/step flex animate-rise items-start gap-2.5">
+        <input
+          type="checkbox"
+          aria-label={`Complete ${subtask.title}`}
+          disabled={busy}
+          checked={done}
+          onChange={(e) => toggle(subtask.id, e.target.checked)}
+          className="round-check mt-2 scale-85 text-neutral-500 dark:text-neutral-400"
+        />
+        <button
+          aria-label={`Edit ${subtask.title}`}
+          disabled={busy}
+          onClick={() => setEditing(subtask.id)}
+          className={`min-w-0 flex-1 cursor-pointer py-2 text-left text-sm break-words ${done ? doneText : ''}`}
+        >
+          {subtask.title}
+        </button>
+        <button
+          aria-label={`Delete ${subtask.title}`}
+          title="Delete"
+          disabled={busy}
+          onClick={() => void run(() => api('DELETE', `/tasks/${subtask.id}`))}
+          className={`mr-2 group-focus-within/step:opacity-100 group-hover/step:opacity-100 ${rowAction} ${deleteColor}`}
+        >
+          <Icon name="delete" className="size-4" />
+        </button>
+      </li>
     )
   }
 
@@ -135,68 +204,110 @@ export function Tasks({ view, onNavigate, onLoaded }: Props) {
     const done = task.completed_at !== null
     const when = !done && task.due_on ? viewOfDate(task.due_on) : undefined
     return (
-      <li key={task.id} style={{ viewTransitionName: index < ANIMATED_ROWS ? `task-${task.id}` : undefined }} className="animate-rise">
+      <li
+        key={task.id}
+        style={{ viewTransitionName: index < ANIMATED_ROWS ? `task-${task.id}` : undefined }}
+        className="animate-rise"
+      >
         {editing === task.id ? (
           <div className="py-2">
             <TaskForm
               label={`Edit ${task.title}`}
               submitLabel="Save"
               initial={task}
+              allTags={allTags}
               busy={busy}
               onSave={(fields) => save(task.id, fields)}
               onCancel={() => setEditing(undefined)}
             />
           </div>
         ) : (
-          <div className="group flex items-start gap-3 border-b border-neutral-200 px-2 transition-colors hover:bg-neutral-50 dark:border-neutral-800 dark:hover:bg-neutral-800/60">
-            <input
-              type="checkbox"
-              aria-label={`Complete ${task.title}`}
-              disabled={busy}
-              checked={done}
-              onChange={(e) => toggle(task, e.target.checked)}
-              className={`round-check mt-3 ${task.priority ? PRIORITY_COLORS[task.priority] : 'text-neutral-500 dark:text-neutral-400'}`}
-            />
-            <button
-              aria-label={`Edit ${task.title}`}
-              disabled={busy}
-              onClick={() => setEditing(task.id)}
-              className="min-w-0 flex-1 cursor-pointer py-3 text-left"
-            >
-              <span
-                className={`block text-sm break-words transition-colors ${done ? 'text-neutral-500 line-through dark:text-neutral-400' : ''}`}
+          <div className="border-b border-neutral-200 dark:border-neutral-800">
+            <div className="group flex items-start gap-3 px-2 transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-800/60">
+              <input
+                type="checkbox"
+                aria-label={`Complete ${task.title}`}
+                disabled={busy}
+                checked={done}
+                onChange={(e) => toggle(task.id, e.target.checked)}
+                className={`round-check mt-3 ${task.priority ? PRIORITY_COLORS[task.priority] : 'text-neutral-500 dark:text-neutral-400'}`}
+              />
+              <button
+                aria-label={`Edit ${task.title}`}
+                disabled={busy}
+                onClick={() => setEditing(task.id)}
+                className="min-w-0 flex-1 cursor-pointer py-3 text-left"
               >
-                {task.title}
-              </span>
-              {(task.due_on || task.priority) && (
-                <span className={`mt-1 flex flex-wrap gap-x-3 text-xs ${quietText}`}>
-                  {task.due_on && (
-                    <span
-                      className={`flex items-center gap-1 ${when === 'overdue' ? 'text-red-700 dark:text-red-400' : when === 'today' ? 'text-green-700 dark:text-green-400' : ''}`}
-                    >
-                      <Icon name="upcoming" className="size-3.5" />
-                      {when === 'overdue' && 'Overdue · '}
-                      {formatDate(task.due_on)}
-                    </span>
-                  )}
-                  {task.priority && (
-                    <span className="flex items-center gap-1">
-                      <Icon name="flag" className={`size-3.5 ${PRIORITY_COLORS[task.priority]}`} />
-                      {PRIORITIES[task.priority]}
-                    </span>
-                  )}
+                <span className={`block text-sm break-words transition-colors ${done ? doneText : ''}`}>
+                  {task.title}
                 </span>
+                {(task.due_on || task.priority || task.tags.length > 0 || task.subtasks.length > 0) && (
+                  <span className={`mt-1 flex flex-wrap gap-x-3 text-xs ${quietText}`}>
+                    {task.due_on && (
+                      <span
+                        className={`flex items-center gap-1 ${when === 'overdue' ? 'text-red-700 dark:text-red-400' : when === 'today' ? 'text-green-700 dark:text-green-400' : ''}`}
+                      >
+                        <Icon name="upcoming" className="size-3.5" />
+                        {when === 'overdue' && 'Overdue · '}
+                        {formatDate(task.due_on)}
+                      </span>
+                    )}
+                    {task.priority && (
+                      <span className="flex items-center gap-1">
+                        <Icon name="flag" className={`size-3.5 ${PRIORITY_COLORS[task.priority]}`} />
+                        {PRIORITIES[task.priority]}
+                      </span>
+                    )}
+                    {task.subtasks.length > 0 && (
+                      <span className="flex items-center gap-1">
+                        <Icon name="subtasks" className="size-3.5" />
+                        {task.subtasks.filter((s) => s.completed_at).length}/{task.subtasks.length}
+                      </span>
+                    )}
+                    {task.tags.map((name) => (
+                      <span key={name} className="flex min-w-0 items-center gap-1">
+                        <Icon name="tag" className="size-3.5" />
+                        <span className="truncate">{name}</span>
+                      </span>
+                    ))}
+                  </span>
+                )}
+              </button>
+              {!done && (
+                <button
+                  aria-label={`Add a subtask to ${task.title}`}
+                  title="Add a subtask"
+                  disabled={busy}
+                  onClick={() => setAddingTo(task.id)}
+                  className={`group-focus-within:opacity-100 group-hover:opacity-100 ${rowAction}`}
+                >
+                  <Icon name="subtasks" className="size-4" />
+                </button>
               )}
-            </button>
-            <button
-              aria-label={`Delete ${task.title}`}
-              title="Delete"
-              disabled={busy}
-              onClick={() => void run(() => api('DELETE', `/tasks/${task.id}`))}
-              className="mt-2 rounded-md p-1.5 text-neutral-500 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-neutral-200 hover:text-red-700 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-red-400"
-            >
-              <Icon name="delete" className="size-4" />
-            </button>
+              <button
+                aria-label={`Delete ${task.title}`}
+                title="Delete"
+                disabled={busy}
+                onClick={() => void run(() => api('DELETE', `/tasks/${task.id}`))}
+                className={`group-focus-within:opacity-100 group-hover:opacity-100 ${rowAction} ${deleteColor}`}
+              >
+                <Icon name="delete" className="size-4" />
+              </button>
+            </div>
+            {!done && (task.subtasks.length > 0 || addingTo === task.id) && (
+              <div className="pb-2 pl-10">
+                <ul aria-label={`Subtasks of ${task.title}`}>{task.subtasks.map(subtaskRow)}</ul>
+                {addingTo === task.id && (
+                  <SubtaskInput
+                    label={`New subtask of ${task.title}`}
+                    submitLabel="Add"
+                    busy={busy}
+                    onSave={(title) => run(() => api('POST', `/tasks/${task.id}/subtasks`, { title }))}
+                    onCancel={() => setAddingTo(undefined)}
+                  />
+                )}
+              </div>
+            )}
           </div>
         )}
       </li>
@@ -211,7 +322,7 @@ export function Tasks({ view, onNavigate, onLoaded }: Props) {
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader
-        title={VIEWS[view].label}
+        title={tag ?? VIEWS[view].label}
         subtitle={
           view === 'today'
             ? new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
@@ -225,7 +336,8 @@ export function Tasks({ view, onNavigate, onLoaded }: Props) {
             <TaskForm
               label="New task"
               submitLabel="Add task"
-              initial={{ due_on: view === 'today' ? isoDate(new Date()) : null }}
+              initial={{ due_on: view === 'today' ? isoDate(new Date()) : null, tags: tag ? [tag] : [] }}
+              allTags={allTags}
               busy={busy}
               onSave={add}
               onCancel={() => setAdding(false)}
@@ -256,8 +368,8 @@ export function Tasks({ view, onNavigate, onLoaded }: Props) {
       {!tasks && !error && <p className={`mt-6 animate-late text-sm ${quietText}`}>Loading…</p>}
       {tasks?.length === 0 && (
         <div className={`mt-16 flex animate-rise flex-col items-center gap-3 text-sm ${quietText}`}>
-          <Icon name={view} className="size-12 text-neutral-300 dark:text-neutral-600" />
-          <p>{VIEWS[view].empty}</p>
+          <Icon name={tag ? 'tag' : view} className="size-12 text-neutral-300 dark:text-neutral-600" />
+          <p>{tag ? 'No tasks have this tag any more.' : VIEWS[view].empty}</p>
         </div>
       )}
 

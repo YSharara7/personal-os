@@ -14,11 +14,13 @@ REST under `/api/v1`. While the app runs, `/docs` on its address shows the full 
 
 | Method and path | Does |
 |---|---|
-| `GET /tasks` | List tasks: open ones first by due date, highest priority, then newest; then completed ones, latest first. `view` narrows it to `today`, `upcoming`, `overdue` (open tasks only) or `completed` |
+| `GET /tasks` | List tasks: open ones first by due date, highest priority, then newest; then completed ones, latest first. `view` narrows it to `today`, `upcoming`, `overdue` (open tasks only) or `completed`, and `tag` to one tag. Subtasks come inside their task, never on their own |
 | `GET /tasks/counts` | Number of open tasks in `all`, `today`, `upcoming` and `overdue` |
-| `POST /tasks` | Create: `title`, optional `due_on` and `priority` (1 low, 2 medium, 3 high) |
-| `PATCH /tasks/{id}` | Change `title`, `completed`, `due_on` or `priority`. Null clears the last two |
-| `DELETE /tasks/{id}` | Delete permanently |
+| `POST /tasks` | Create: `title`, optional `due_on`, `priority` (1 low, 2 medium, 3 high) and `tags` (names, created when new) |
+| `POST /tasks/{id}/subtasks` | Add a subtask: `title` |
+| `PATCH /tasks/{id}` | Change `title`, `completed`, `due_on`, `priority` or `tags`. Null clears the date and priority; `tags` replaces the whole list. Subtasks only have `title` and `completed` |
+| `DELETE /tasks/{id}` | Delete permanently, with its subtasks |
+| `GET /tags` | Every tag in use, with its number of open tasks |
 | `GET /backups` | Backup status and the saved backups, newest first |
 | `POST /backups` | Back up now |
 | `PUT /backups/password` | Set the `password` for new backups (10 characters or more), then back up |
