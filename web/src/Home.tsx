@@ -197,6 +197,7 @@ export function Home({ projects, projectsError, backupProblem, onOpen, reload }:
             <span className="grid grid-cols-7 text-center text-xs">
               {week.map((date) => {
                 const due = tasks?.filter((task) => task.due_on === isoDate(date)).length ?? 0
+                const meeting = classesOn(projects ?? [], date).length
                 return (
                   <span key={isoDate(date)} className="flex flex-col items-center gap-1">
                     <span className={quietText}>{date.toLocaleDateString(undefined, { weekday: 'short' })}</span>
@@ -207,10 +208,12 @@ export function Home({ projects, projectsError, backupProblem, onOpen, reload }:
                     </span>
                     <span className="flex h-1.5 gap-0.5">
                       {Array.from({ length: Math.min(due, 3) }, (_, index) => (
-                        <span key={index} className="size-1.5 rounded-full bg-purple-600 dark:bg-purple-400" />
+                        <span key={index} className="size-1.5 rounded-full bg-blue-600 dark:bg-blue-400" />
                       ))}
+                      {meeting > 0 && <span className="size-1.5 rounded-full bg-pink-600 dark:bg-pink-400" />}
                     </span>
                     {due > 0 && <span className="sr-only">{plural(due, 'task')}</span>}
+                    {meeting > 0 && <span className="sr-only">{plural(meeting, 'class', 'classes')}</span>}
                   </span>
                 )
               })}

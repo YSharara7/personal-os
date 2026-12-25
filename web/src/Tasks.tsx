@@ -20,7 +20,7 @@ export const VIEWS = {
 }
 export type View = keyof typeof VIEWS
 
-export const PRIORITY_COLORS = {
+const PRIORITY_COLORS = {
   1: 'text-blue-600 dark:text-blue-400',
   2: 'text-amber-600 dark:text-amber-400',
   3: 'text-red-600 dark:text-red-400',

@@ -3,11 +3,19 @@ import { api, message } from './api'
 import { addDays, formatTime, isoDate } from './dates'
 import { PageHeader } from './PageHeader'
 import { classesOn, meetingText, type ProjectSummary } from './projectTypes'
-import { PRIORITY_COLORS, Tasks, type Task, type View } from './Tasks'
+import { Tasks, type Task, type View } from './Tasks'
 import { card, errorText, quietButton, quietText } from './ui'
 
 const DAYS_SHOWN = 42
-const TASKS_PER_DAY = 3
+const BLOCKS_PER_DAY = 3
+
+const block = 'block shrink-0 animate-rise truncate rounded px-1.5 text-left text-xs leading-4.5 font-medium'
+/** By priority. Tasks without one look like low priority, and overdue ones like high. */
+const BLOCK_COLORS = {
+  1: 'bg-blue-100 text-blue-900 dark:bg-blue-900 dark:text-blue-100',
+  2: 'bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-100',
+  3: 'bg-red-100 text-red-900 dark:bg-red-900 dark:text-red-100',
+}
 
 const firstOfMonth = (date: Date) => new Date(date.getFullYear(), date.getMonth(), 1)
 const longDate = (date: Date) => date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
@@ -20,7 +28,7 @@ type Props = {
   onLoaded: () => void
 }
 
-/** A month of tasks on their due dates, with the chosen day's list below it. */
+/** A month of tasks and classes, with the chosen day's list below it. */
 export function Calendar({ onLoaded, ...taskProps }: Props) {
   const now = new Date()
   const today = isoDate(now)
@@ -121,7 +129,11 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
           {days.map((date) => {
             const day = isoDate(date)
             const due = tasks.filter((task) => task.due_on === day)
-            const shown = due.slice(0, due.length > TASKS_PER_DAY ? TASKS_PER_DAY - 1 : TASKS_PER_DAY)
+            const classes = classesOn(taskProps.projects, date)
+            const total = due.length + classes.length
+            const room = total > BLOCKS_PER_DAY ? BLOCKS_PER_DAY - 1 : BLOCKS_PER_DAY
+            const shownTasks = due.slice(0, room)
+            const shownClasses = classes.slice(0, room - shownTasks.length)
             const open = due.filter((task) => !task.completed_at).length
             return (
               <div
@@ -134,7 +146,7 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
                 }`}
               >
                 <button
-                  aria-label={`${longDate(date)}, ${open} open ${open === 1 ? 'task' : 'tasks'}`}
+                  aria-label={`${longDate(date)}, ${open} open ${open === 1 ? 'task' : 'tasks'}${classes.length > 0 ? `, ${classes.length} ${classes.length === 1 ? 'class' : 'classes'}` : ''}`}
                   aria-pressed={day === selected}
                   aria-current={day === today ? 'date' : undefined}
                   className={`size-6 shrink-0 cursor-pointer rounded-full text-xs tabular-nums aria-[current=date]:bg-blue-600 aria-[current=date]:font-semibold aria-[current=date]:text-white ${
@@ -143,7 +155,7 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
                 >
                   {date.getDate()}
                 </button>
-                {shown.map((task) => (
+                {shownTasks.map((task) => (
                   <button
                     key={task.id}
                     title={task.title}
@@ -151,27 +163,29 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
                       e.stopPropagation()
                       select(date, task.id)
                     }}
-                    className={`flex animate-rise cursor-pointer items-center gap-1 rounded px-1 text-left text-xs leading-4.5 hover:bg-neutral-200 dark:hover:bg-neutral-600 ${
+                    className={`cursor-pointer hover:brightness-95 dark:hover:brightness-125 ${block} ${
                       task.completed_at
-                        ? `line-through ${quietText}`
+                        ? `bg-neutral-100 line-through dark:bg-neutral-700 ${quietText}`
                         : day < today
-                          ? 'text-red-700 dark:text-red-400'
-                          : ''
+                          ? BLOCK_COLORS[3]
+                          : BLOCK_COLORS[task.priority ?? 1]
                     }`}
                   >
-                    <span
-                      aria-hidden
-                      className={`size-1.5 shrink-0 rounded-full bg-current ${task.priority ? PRIORITY_COLORS[task.priority] : 'text-neutral-400'}`}
-                    />
-                    <span className="truncate">
-                      {task.due_time && `${formatTime(task.due_time)} `}
-                      {task.title}
-                    </span>
+                    {task.title}
+                    {task.due_time && ` ${formatTime(task.due_time)}`}
                   </button>
                 ))}
-                {due.length > shown.length && (
-                  <span className={`px-1 text-xs ${quietText}`}>{due.length - shown.length} more</span>
-                )}
+                {shownClasses.map((course) => (
+                  <span
+                    key={course.id}
+                    title={`${course.name} ${meetingText(course)}`}
+                    className={`${block} bg-pink-100 text-pink-900 dark:bg-pink-950 dark:text-pink-200`}
+                  >
+                    {course.name}
+                    {course.starts_at && ` ${formatTime(course.starts_at)}`}
+                  </span>
+                ))}
+                {total > room && <span className={`px-1 text-xs ${quietText}`}>{total - room} more</span>}
               </div>
             )
           })}
