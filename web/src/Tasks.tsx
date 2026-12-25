@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, message } from './api'
 import { formatDue, isoDate, REPEATS } from './dates'
 import { Icon } from './Icon'
@@ -81,6 +81,8 @@ export function Tasks({
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
+  const loadedList = useRef<string>(undefined)
+
   if (list !== shownList) {
     setShownList(list)
     setAddingTo(undefined)
@@ -95,7 +97,10 @@ export function Tasks({
     api<Task[]>('GET', `/tasks?${list}`).then(
       (loaded) => {
         if (stale) return
-        animate(() => !stale && setTasks(loaded))
+        // Only changes to a list slide. Starting a transition for its first load would cut off the zoom from the home page.
+        if (loadedList.current === list) animate(() => !stale && setTasks(loaded))
+        else setTasks(loaded)
+        loadedList.current = list
         onLoaded()
       },
       (e: unknown) => !stale && setError(message(e)),

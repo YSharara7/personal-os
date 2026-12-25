@@ -18,7 +18,7 @@ const COLORS = {
 }
 type Color = keyof typeof COLORS
 
-type Habit = {
+export type Habit = {
   id: string
   name: string
   days: number[]
@@ -70,7 +70,7 @@ function History({ habit, now }: { habit: Habit; now: Date }) {
   )
 }
 
-function Ring({ done, total }: { done: number; total: number }) {
+export function Ring({ done, total }: { done: number; total: number }) {
   const length = 2 * Math.PI * 26
   return (
     <svg viewBox="0 0 64 64" aria-hidden className="size-16 shrink-0 -rotate-90">
@@ -115,7 +115,7 @@ function Confetti() {
   )
 }
 
-export function Habits({ onChanged }: { onChanged: () => void }) {
+export function Habits() {
   const [habits, setHabits] = useState<Habit[]>()
   const [error, setError] = useState('')
   const [editing, setEditing] = useState<string>()
@@ -144,7 +144,6 @@ export function Habits({ onChanged }: { onChanged: () => void }) {
     setError('')
     try {
       await action()
-      onChanged()
       return true
     } catch (e) {
       // Shows the saved state again, because a tick is shown before it is saved.

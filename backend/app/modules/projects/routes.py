@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, defer
+from sqlalchemy.orm import Session, defer, selectinload
 
 from app.core.db import get_session, utcnow
 from app.modules.projects.models import Milestone, Project
@@ -56,7 +56,8 @@ def detail(db: Session, project: Project) -> ProjectDetail:
 def list_projects(db: Db):
     """Newest first. Not paged: one person has few projects."""
     counts = task_counts(db)
-    projects = db.scalars(select(Project).options(defer(Project.notes)).order_by(Project.created_at.desc(), Project.id))
+    query = select(Project).options(defer(Project.notes), selectinload(Project.milestones))
+    projects = db.scalars(query.order_by(Project.created_at.desc(), Project.id))
     return [ProjectOut.model_validate(p).model_copy(update=counts.get(p.id, {})) for p in projects]
 
 

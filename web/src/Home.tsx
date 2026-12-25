@@ -1,0 +1,315 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { api, message } from './api'
+import { addDays, formatDate, formatDue, isoDate } from './dates'
+import { Ring, type Habit } from './Habits'
+import { Icon, type IconName } from './Icon'
+import { Progress } from './Progress'
+import type { ProjectSummary } from './projectTypes'
+import type { Task } from './Tasks'
+import { card, errorText, quietText } from './ui'
+
+export type Area = 'tasks' | 'calendar' | 'projects' | 'habits' | 'backups'
+
+type AreaProps = {
+  area: Area
+  title: string
+  icon: IconName
+  /** Colors of the icon. */
+  color: string
+  onOpen: (area: Area) => void
+  children: ReactNode
+}
+
+/** One place on the map. It shares its transition name with the section's page, so that it grows into it. */
+function AreaCard({ area, title, icon, color, onOpen, children }: AreaProps) {
+  return (
+    <button
+      aria-labelledby={`${area}-title`}
+      aria-describedby={`${area}-facts`}
+      onClick={() => onOpen(area)}
+      style={{ viewTransitionName: `area-${area}` }}
+      className={`zoom group block w-full cursor-pointer p-5 text-left transition hover:-translate-y-1 hover:shadow-lg ${card}`}
+    >
+      <span className="flex items-center gap-3">
+        <span className={`rounded-lg p-2 transition-transform group-hover:scale-110 ${color}`}>
+          <Icon name={icon} />
+        </span>
+        <span id={`${area}-title`} className="flex-1 font-semibold">
+          {title}
+        </span>
+        <span aria-hidden className={`transition-transform group-hover:translate-x-1 ${quietText}`}>
+          →
+        </span>
+      </span>
+      <span id={`${area}-facts`} className="mt-4 block text-sm">
+        {children}
+      </span>
+    </button>
+  )
+}
+
+const greeting = (hour: number) =>
+  hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`
+
+type Props = {
+  projects?: ProjectSummary[]
+  projectsError: string
+  backupProblem: string
+  onOpen: (area: Area) => void
+  reload: () => void
+}
+
+/** The main screen: a map of every section, with what matters most in each. */
+export function Home({ projects, projectsError, backupProblem, onOpen, reload }: Props) {
+  const [tasks, setTasks] = useState<Task[]>()
+  const [habits, setHabits] = useState<Habit[]>()
+  const [error, setError] = useState('')
+  const [version, setVersion] = useState(0)
+
+  const now = new Date()
+  const today = isoDate(now)
+  const week = Array.from({ length: 7 }, (_, index) => addDays(now, index))
+  const weekEnd = isoDate(week[6]!)
+
+  useEffect(() => {
+    let stale = false
+    // Open tasks come first, so the limit can only cut off completed ones.
+    Promise.all([api<Task[]>('GET', `/tasks?limit=500&due_to=${weekEnd}`), api<Habit[]>('GET', '/habits')]).then(
+      ([loadedTasks, loadedHabits]) => {
+        if (stale) return
+        setTasks(loadedTasks.filter((task) => !task.completed_at))
+        setHabits(loadedHabits)
+        setError('')
+      },
+      (e: unknown) => !stale && setError(message(e)),
+    )
+    return () => {
+      stale = true
+    }
+  }, [weekEnd, version])
+
+  // The day may have changed while the window was in the background.
+  useEffect(() => {
+    const refresh = () => {
+      setVersion((v) => v + 1)
+      reload()
+    }
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [reload])
+
+  const overdue = tasks?.filter((task) => task.due_on! < today) ?? []
+  const dueToday = tasks?.filter((task) => task.due_on === today) ?? []
+  const nextTasks = [...dueToday, ...overdue].slice(0, 4)
+  const planned = habits?.filter((habit) => habit.days.includes((now.getDay() + 6) % 7)) ?? []
+  const habitsLeft = planned.filter((habit) => !habit.done_on.includes(today))
+  const topStreak = Math.max(0, ...(habits ?? []).map((habit) => habit.streak))
+  const building = projects?.filter((project) => project.status !== 'done') ?? []
+  const problem = error || projectsError
+
+  return (
+    <div className="relative m-auto w-full max-w-6xl">
+      {/* The paths between the places. They are only visible in the gaps. */}
+      <svg
+        aria-hidden
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        className="absolute inset-0 hidden size-full text-neutral-300 lg:block dark:text-neutral-700"
+      >
+        {[
+          'M50 8 Q30 6 17 30',
+          'M50 8 Q70 6 83 26',
+          'M50 8 V60',
+          'M17 30 V85',
+          'M83 26 V70',
+          'M17 80 Q34 92 50 60',
+          'M83 70 Q66 92 50 60',
+        ].map((path) => (
+          <path
+            key={path}
+            d={path}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeDasharray="2 8"
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
+      </svg>
+
+      <div className="relative grid gap-6 lg:grid-cols-3 lg:gap-12">
+        <div className="flex flex-col gap-6 lg:gap-10 lg:pt-16">
+          <AreaCard
+            area="tasks"
+            title="Tasks"
+            icon="all"
+            color="bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
+            onOpen={onOpen}
+          >
+            <span className="flex flex-wrap items-baseline gap-x-3">
+              <span className="text-lg font-semibold">{tasks ? `${dueToday.length} due today` : '…'}</span>
+              {overdue.length > 0 && (
+                <span className="font-medium text-red-700 dark:text-red-400">{overdue.length} overdue</span>
+              )}
+            </span>
+            {nextTasks.map((task) => (
+              <span key={task.id} className="mt-2 flex items-baseline gap-2">
+                <span className="min-w-0 flex-1 truncate">{task.title}</span>
+                {(task.due_time || task.due_on !== today) && (
+                  <span
+                    className={`shrink-0 text-xs ${task.due_on === today ? quietText : 'text-red-700 dark:text-red-400'}`}
+                  >
+                    {formatDue(task.due_on!, task.due_time)}
+                  </span>
+                )}
+              </span>
+            ))}
+            {tasks && nextTasks.length === 0 && <span className={quietText}>Nothing waiting. Enjoy it!</span>}
+          </AreaCard>
+
+          <AreaCard
+            area="calendar"
+            title="Calendar"
+            icon="calendar"
+            color="bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300"
+            onOpen={onOpen}
+          >
+            <span className="grid grid-cols-7 text-center text-xs">
+              {week.map((date) => {
+                const due = tasks?.filter((task) => task.due_on === isoDate(date)).length ?? 0
+                return (
+                  <span key={isoDate(date)} className="flex flex-col items-center gap-1">
+                    <span className={quietText}>{date.toLocaleDateString(undefined, { weekday: 'short' })}</span>
+                    <span
+                      className={`grid size-7 place-items-center rounded-full tabular-nums ${isoDate(date) === today ? 'bg-blue-600 font-semibold text-white' : ''}`}
+                    >
+                      {date.getDate()}
+                    </span>
+                    <span className="flex h-1.5 gap-0.5">
+                      {Array.from({ length: Math.min(due, 3) }, (_, index) => (
+                        <span key={index} className="size-1.5 rounded-full bg-purple-600 dark:bg-purple-400" />
+                      ))}
+                    </span>
+                    {due > 0 && <span className="sr-only">{plural(due, 'task')}</span>}
+                  </span>
+                )
+              })}
+            </span>
+          </AreaCard>
+        </div>
+
+        <div className="order-first flex flex-col gap-6 lg:order-none lg:gap-10">
+          <header className="rounded-full bg-neutral-50 py-3 text-center dark:bg-neutral-900">
+            <h1 className="text-2xl font-bold tracking-tight">{greeting(now.getHours())}</h1>
+            <p className={`text-sm ${quietText}`}>
+              {now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
+            </p>
+          </header>
+          {problem && (
+            <p role="alert" className={`text-center ${errorText}`}>
+              {problem}{' '}
+              <button
+                className="underline"
+                onClick={() => {
+                  setVersion((v) => v + 1)
+                  reload()
+                }}
+              >
+                Reload
+              </button>
+            </p>
+          )}
+          <AreaCard
+            area="projects"
+            title="Projects"
+            icon="projects"
+            color="bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300"
+            onOpen={onOpen}
+          >
+            {building.slice(0, 3).map((project) => (
+              <span key={project.id} className="mb-4 block last:mb-0">
+                <span className="flex gap-2 font-medium">
+                  <span aria-hidden>{project.icon}</span>
+                  <span className="truncate">{project.name}</span>
+                </span>
+                <span className="my-1 block">
+                  <Progress project={project} />
+                </span>
+                {project.next_milestone && (
+                  <span className={`block truncate text-xs ${quietText}`}>
+                    Next: {project.next_milestone.title}
+                    {project.next_milestone.due_on && `, ${formatDate(project.next_milestone.due_on)}`}
+                  </span>
+                )}
+              </span>
+            ))}
+            {building.length > 3 && <span className={quietText}>{building.length - 3} more</span>}
+            {projects && building.length === 0 && <span className={quietText}>What do you want to build?</span>}
+          </AreaCard>
+        </div>
+
+        <div className="flex flex-col gap-6 lg:gap-10 lg:pt-8">
+          <AreaCard
+            area="habits"
+            title="Habits"
+            icon="habits"
+            color="bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300"
+            onOpen={onOpen}
+          >
+            {planned.length > 0 && (
+              <span className="mb-3 flex items-center gap-4">
+                <Ring done={planned.length - habitsLeft.length} total={planned.length} />
+                <span>
+                  <span className="block text-lg font-semibold">
+                    {planned.length - habitsLeft.length} of {planned.length} today
+                  </span>
+                  <span className={`flex items-center gap-1 ${quietText}`}>
+                    <Icon
+                      name="flame"
+                      className={`size-4 ${topStreak > 0 ? 'text-orange-600 dark:text-orange-400' : 'opacity-50'}`}
+                    />
+                    Top streak {plural(topStreak, 'day')}
+                  </span>
+                </span>
+              </span>
+            )}
+            {habitsLeft.slice(0, 4).map((habit) => (
+              <span key={habit.id} className="mt-1.5 flex items-center gap-2">
+                <span aria-hidden className="size-3 shrink-0 rounded-full border-2 border-neutral-400" />
+                <span className="truncate">{habit.name}</span>
+              </span>
+            ))}
+            {habitsLeft.length > 4 && (
+              <span className={`mt-1.5 block ${quietText}`}>{habitsLeft.length - 4} more to do</span>
+            )}
+            {habits && habitsLeft.length === 0 && (
+              <span className={quietText}>
+                {habits.length === 0
+                  ? 'What do you want to do regularly?'
+                  : planned.length === 0
+                    ? 'Nothing planned today'
+                    : 'All done for today. Nice work!'}
+              </span>
+            )}
+          </AreaCard>
+
+          <AreaCard
+            area="backups"
+            title="Backups"
+            icon="backups"
+            color="bg-neutral-200 text-neutral-700 dark:bg-neutral-700 dark:text-neutral-200"
+            onOpen={onOpen}
+          >
+            {backupProblem ? (
+              <span className="font-medium text-amber-800 dark:text-amber-400">{backupProblem}</span>
+            ) : (
+              <span className={quietText}>Your data is backed up daily</span>
+            )}
+          </AreaCard>
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -123,6 +123,7 @@ class ProjectOut(BaseModel):
     deadline: date | None
     open_tasks: int = 0
     done_tasks: int = 0
+    next_milestone: MilestoneOut | None
 
 
 class ProjectDetail(ProjectOut):

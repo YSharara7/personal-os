@@ -3,13 +3,15 @@ import { api, message } from './api'
 import { Backups, type BackupStatus } from './Backups'
 import { Calendar } from './Calendar'
 import { Habits } from './Habits'
+import { Home, type Area } from './Home'
 import { Icon } from './Icon'
 import { ProjectPage } from './ProjectPage'
 import { Projects } from './Projects'
 import type { ProjectSummary } from './projectTypes'
 import { Tasks, VIEWS, type View } from './Tasks'
+import { animate } from './ui'
 
-type Page = View | 'calendar' | 'habits' | 'projects' | 'backups'
+type Page = 'home' | View | 'calendar' | 'habits' | 'projects' | 'backups'
 /** Where the user is. At most one of `tag` and `project` is set. */
 type Place = { page: Page; tag?: string; project?: string }
 type Tag = { name: string; open_tasks: number }
@@ -18,13 +20,12 @@ type Counts = Record<Exclude<View, 'completed'>, number>
 const TASK_PAGES: View[] = ['today', 'upcoming', 'overdue', 'all', 'completed']
 
 export function App() {
-  const [place, setPlace] = useState<Place>({ page: 'all' })
+  const [place, setPlace] = useState<Place>({ page: 'home' })
   const { page, tag, project } = place
   const [projects, setProjects] = useState<ProjectSummary[]>()
   const [projectsError, setProjectsError] = useState('')
   const [tags, setTags] = useState<Tag[]>([])
   const [counts, setCounts] = useState<Counts>()
-  const [topStreak, setTopStreak] = useState(0)
   const [status, setStatus] = useState<BackupStatus>()
   const [statusError, setStatusError] = useState('')
 
@@ -32,10 +33,6 @@ export function App() {
   const loadCounts = useCallback(() => {
     api<Counts>('GET', '/tasks/counts').then(setCounts, () => setCounts(undefined))
     api<Tag[]>('GET', '/tags').then(setTags, () => setTags([]))
-    api<{ streak: number }[]>('GET', '/habits').then(
-      (habits) => setTopStreak(Math.max(0, ...habits.map((habit) => habit.streak))),
-      () => setTopStreak(0),
-    )
     api<ProjectSummary[]>('GET', '/projects').then(
       (loaded) => {
         setProjects(loaded)
@@ -45,7 +42,7 @@ export function App() {
     )
   }, [])
 
-  // Also after every change to a task or habit.
+  // Also after every task change, through onLoaded.
   useEffect(loadCounts, [loadCounts, page])
 
   const loadStatus = useCallback(async () => {
@@ -88,59 +85,55 @@ export function App() {
     )
   }
 
+  if (page === 'home') {
+    return (
+      <main className="flex h-screen overflow-y-auto bg-neutral-50 bg-[radial-gradient(var(--color-neutral-200)_1px,transparent_1px)] bg-size-[1.5rem_1.5rem] p-6 text-neutral-900 lg:p-10 dark:bg-neutral-900 dark:bg-[radial-gradient(var(--color-neutral-800)_1px,transparent_1px)] dark:text-neutral-100">
+        <Home
+          projects={projects}
+          projectsError={projectsError}
+          backupProblem={backupProblem}
+          onOpen={(area) => animate(() => setPlace({ page: area === 'tasks' ? 'today' : area }))}
+          reload={loadCounts}
+        />
+      </main>
+    )
+  }
+
+  const area: Area =
+    page === 'calendar' || page === 'projects' || page === 'habits' || page === 'backups' ? page : 'tasks'
+
   return (
     <div className="flex h-screen bg-white text-neutral-900 dark:bg-neutral-900 dark:text-neutral-100">
       <aside className="flex w-56 shrink-0 flex-col overflow-y-auto bg-neutral-50 p-3 text-sm dark:bg-neutral-950">
-        <p className="px-2.5 pt-2 pb-4 font-semibold">PersonalOS</p>
-        <nav className="flex flex-1 flex-col gap-0.5">
-          {TASK_PAGES.map((key) => {
-            const count = key === 'completed' ? 0 : counts?.[key]
-            return navItem(
-              { page: key },
-              VIEWS[key].label,
-              <Icon name={key} className="size-4.5" />,
-              count ? (
-                <span
-                  className={`text-xs tabular-nums ${key === 'overdue' ? 'font-medium text-red-700 dark:text-red-400' : 'text-neutral-600 dark:text-neutral-400'}`}
-                >
-                  {count}
-                </span>
-              ) : null,
-            )
-          })}
-          {navItem({ page: 'calendar' }, 'Calendar', <Icon name="calendar" className="size-4.5" />)}
-          <div className="flex flex-col gap-0.5 pt-4">
-            {navItem(
-              { page: 'habits' },
-              'Habits',
-              <Icon name="habits" className="size-4.5" />,
-              topStreak > 0 && (
-                <span
-                  key={topStreak}
-                  title="Your top streak, in days"
-                  className="flex animate-pop items-center gap-0.5 text-xs font-medium text-orange-700 tabular-nums dark:text-orange-400"
-                >
-                  <Icon name="flame" className="size-3.5" />
-                  {topStreak}
-                </span>
-              ),
-            )}
-            {navItem({ page: 'projects' }, 'Projects', <Icon name="projects" className="size-4.5" />)}
-            {projects
-              ?.filter(({ id, status }) => status !== 'done' || id === project)
-              .map(({ id, name, icon }) =>
-                navItem(
-                  { page: 'projects', project: id },
-                  name,
-                  <span aria-hidden className="ml-3 w-4.5 text-center">
-                    {icon}
-                  </span>,
-                ),
-              )}
-          </div>
-          {tags.length > 0 && (
+        <nav className="flex flex-col gap-0.5">
+          <button
+            onClick={() => animate(() => setPlace({ page: 'home' }))}
+            className="mb-3 flex w-full cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 text-left font-semibold transition-colors hover:bg-neutral-200/60 dark:hover:bg-neutral-800"
+          >
+            <Icon name="home" className="size-4.5" />
+            Home
+          </button>
+          {(area === 'tasks' || area === 'calendar') && (
             <>
-              <h2 className="px-2.5 pt-5 pb-1 text-xs font-semibold text-neutral-600 dark:text-neutral-400">Tags</h2>
+              {TASK_PAGES.map((key) => {
+                const count = key === 'completed' ? 0 : counts?.[key]
+                return navItem(
+                  { page: key },
+                  VIEWS[key].label,
+                  <Icon name={key} className="size-4.5" />,
+                  count ? (
+                    <span
+                      className={`text-xs tabular-nums ${key === 'overdue' ? 'font-medium text-red-700 dark:text-red-400' : 'text-neutral-600 dark:text-neutral-400'}`}
+                    >
+                      {count}
+                    </span>
+                  ) : null,
+                )
+              })}
+              {navItem({ page: 'calendar' }, 'Calendar', <Icon name="calendar" className="size-4.5" />)}
+              {tags.length > 0 && (
+                <h2 className="px-2.5 pt-5 pb-1 text-xs font-semibold text-neutral-600 dark:text-neutral-400">Tags</h2>
+              )}
               {tags.map(({ name, open_tasks }) =>
                 navItem(
                   { page: 'all', tag: name },
@@ -153,19 +146,30 @@ export function App() {
               )}
             </>
           )}
-          <div className="mt-auto pt-4">
-            {navItem(
-              { page: 'backups' },
-              'Backups',
-              <Icon name="backups" className="size-4.5" />,
-              backupProblem && (
-                <span className="text-xs font-medium text-amber-800 dark:text-amber-400">{backupProblem}</span>
-              ),
-            )}
-          </div>
+          {area === 'projects' && (
+            <>
+              {navItem({ page: 'projects' }, 'Projects', <Icon name="projects" className="size-4.5" />)}
+              {projects
+                ?.filter(({ id, status }) => status !== 'done' || id === project)
+                .map(({ id, name, icon }) =>
+                  navItem(
+                    { page: 'projects', project: id },
+                    name,
+                    <span aria-hidden className="ml-3 w-4.5 text-center">
+                      {icon}
+                    </span>,
+                  ),
+                )}
+            </>
+          )}
+          {area === 'habits' && navItem({ page: 'habits' }, 'Habits', <Icon name="habits" className="size-4.5" />)}
+          {area === 'backups' && navItem({ page: 'backups' }, 'Backups', <Icon name="backups" className="size-4.5" />)}
         </nav>
       </aside>
-      <main className="relative min-w-0 flex-1 overflow-y-auto px-6 py-8 lg:px-12">
+      <main
+        style={{ viewTransitionName: `area-${area}` }}
+        className="zoom relative min-w-0 flex-1 bg-white dark:bg-neutral-900 overflow-y-auto px-6 py-8 lg:px-12"
+      >
         {page === 'backups' ? (
           <Backups status={status} loadError={statusError} reload={loadStatus} />
         ) : page === 'calendar' ? (
@@ -177,7 +181,7 @@ export function App() {
             onLoaded={loadCounts}
           />
         ) : page === 'habits' ? (
-          <Habits onChanged={loadCounts} />
+          <Habits />
         ) : page === 'projects' && project ? (
           <ProjectPage
             key={project}

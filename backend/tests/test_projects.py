@@ -142,3 +142,22 @@ def test_build_log_with_photos(client):
     assert client.delete(url).status_code == 204
     assert client.get(f"/api/v1/photos/{first}").status_code == 404
     assert client.patch(entry_url, json={"text": "x"}).status_code == 404
+
+
+def test_next_milestone_is_the_open_one_due_first(client):
+    url = f"/api/v1/projects/{client.post('/api/v1/projects', json={'name': 'Drone'}).json()['id']}"
+
+    def following():
+        [listed] = client.get("/api/v1/projects").json()
+        assert listed["next_milestone"] == client.get(url).json()["next_milestone"]
+        return listed["next_milestone"] and listed["next_milestone"]["title"]
+
+    assert following() is None
+    ids = {}
+    for title, due_on in (("Someday", None), ("Later", "2027-02-01"), ("Sooner", "2027-01-01")):
+        ids[title] = client.post(f"{url}/milestones", json={"title": title, "due_on": due_on}).json()["id"]
+    assert following() == "Sooner"
+    client.patch(f"/api/v1/milestones/{ids['Sooner']}", json={"completed": True})
+    assert following() == "Later"
+    client.patch(f"/api/v1/milestones/{ids['Later']}", json={"completed": True})
+    assert following() == "Someday"

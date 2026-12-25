@@ -21,7 +21,7 @@ REST under `/api/v1`. While the app runs, `/docs` on its address shows the full 
 | `PATCH /tasks/{id}` | Change `title`, `completed`, `due_on`, `due_time`, `repeat`, `priority`, `project_id`, `milestone_id` or `tags`. Null clears all but the first two and `tags`; changing the project clears the milestone, and clearing the date clears the time and repeat. Completing a repeating task adds the next one, and undoing that takes it back unless it was changed; `tags` replaces the whole list. Subtasks only have `title` and `completed` |
 | `DELETE /tasks/{id}` | Delete permanently, with its subtasks |
 | `GET /tags` | Every tag in use, with its number of open tasks |
-| `GET /projects` | All projects, newest first, with task counts but without notes |
+| `GET /projects` | All projects, newest first, with task counts and `next_milestone` (the open one due first) but without notes |
 | `POST /projects` | Create: `name`, optional `icon` (an emoji) |
 | `GET /projects/{id}` | One project with its `notes`, `milestones`, `parts` and `log_entries` |
 | `PATCH /projects/{id}` | Change `name`, `icon`, `summary`, `status` (`planning`, `active`, `paused`, `done`), `deadline` or `notes` |

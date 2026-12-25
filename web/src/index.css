@@ -119,6 +119,21 @@
 ::view-transition-group(*) {
   animation-duration: 0.22s;
 }
+/* An area of the home page grows into its section, and shrinks back. */
+.zoom {
+  view-transition-class: zoom;
+}
+::view-transition-group(*.zoom) {
+  animation-duration: 0.28s;
+  animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+}
+::view-transition-old(*.zoom),
+::view-transition-new(*.zoom) {
+  height: 100%;
+  overflow: clip;
+  object-fit: cover;
+  object-position: top;
+}
 /* Clicks go through to the page while something is still moving. */
 ::view-transition {
   pointer-events: none;

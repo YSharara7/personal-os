@@ -70,3 +70,9 @@ class Project(Base):
     log_entries: Mapped[list[LogEntry]] = relationship(
         order_by=(LogEntry.happened_on.desc(), LogEntry.created_at.desc()), cascade="all, delete", passive_deletes=True
     )
+
+    @property
+    def next_milestone(self) -> Milestone | None:
+        """The open milestone due first. Those without a date come last."""
+        still_open = [milestone for milestone in self.milestones if milestone.completed_at is None]
+        return min(still_open, key=lambda milestone: milestone.due_on or date.max, default=None)

@@ -14,6 +14,8 @@ export type ProjectSummary = {
   deadline: string | null
   open_tasks: number
   done_tasks: number
+  /** The open one due first. */
+  next_milestone: Milestone | null
 }
 
 export type Milestone = { id: string; title: string; due_on: string | null; completed_at: string | null }
