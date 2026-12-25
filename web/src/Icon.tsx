@@ -10,6 +10,7 @@ const PATHS = {
   tag: 'M4 4h8l8 8-8 8-8-8zM8 8h.01',
   subtasks: 'M4 6l1.5 1.5L8 5M12 6h8M4 17l1.5 1.5L8 16M12 17h8',
   open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
+  repeat: 'M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4',
   close: 'M6 6l12 12M18 6L6 18',
   add: 'M12 5v14M5 12h14',
   delete: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',

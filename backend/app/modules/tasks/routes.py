@@ -1,5 +1,5 @@
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.core.db import get_session, utcnow
 from app.modules.projects.models import Milestone, Project
 from app.modules.tasks.models import Tag, Task, task_tags
+from app.modules.tasks.repeat import next_date
 from app.modules.tasks.schemas import (
     SubtaskCreate,
     SubtaskOut,
@@ -35,9 +36,35 @@ def get_task(task_id: uuid.UUID, db: Db) -> Task:
 FoundTask = Annotated[Task, Depends(get_task)]
 
 
-def check_due_time(task: Task) -> None:
-    if task.due_time is not None and task.due_on is None:
+def check_due_date(task: Task) -> None:
+    if task.due_on is None and task.due_time is not None:
         raise HTTPException(400, "A due time needs a due date")
+    if task.due_on is None and task.repeat is not None:
+        raise HTTPException(400, "A repeating task needs a due date")
+
+
+def add_next(db: Session, task: Task) -> None:
+    """A repeating task was completed: hand the repeating over to a new, open copy."""
+    due_on = next_date(task.repeat, task.repeat_anchor, task.due_on, date.today())
+    copied = ("title", "due_time", "priority", "repeat", "repeat_anchor", "project_id", "milestone_id")
+    db.add(
+        Task(
+            **{field: getattr(task, field) for field in copied},
+            due_on=due_on,
+            tags=list(task.tags),
+            subtasks=[Task(title=subtask.title) for subtask in task.subtasks],
+            repeated_from_id=task.id,
+        )
+    )
+    task.repeat = None
+
+
+def take_back_next(db: Session, task: Task) -> None:
+    """A completed repeating task was unticked: undo add_next, unless the copy was changed since."""
+    copy = db.scalar(select(Task).where(Task.repeated_from_id == task.id, Task.completed_at.is_(None)))
+    if copy is not None and copy.updated_at - copy.created_at < timedelta(seconds=1):
+        task.repeat = copy.repeat
+        db.delete(copy)
 
 
 def check_project(db: Session, task: Task) -> None:
@@ -126,8 +153,10 @@ def count_tasks(db: Db):
 @router.post("", response_model=TaskOut, status_code=201)
 def create_task(body: TaskCreate, db: Db):
     task = Task(**body.model_dump(exclude={"tags"}), tags=find_or_make_tags(db, body.tags))
-    check_due_time(task)
+    check_due_date(task)
     check_project(db, task)
+    if task.repeat is not None:
+        task.repeat_anchor = task.due_on
     db.add(task)
     db.commit()
     return task
@@ -149,22 +178,31 @@ def update_task(body: TaskUpdate, task: FoundTask, db: Db):
         raise HTTPException(400, "A subtask only has a title and can be completed")
     if body.title is not None:
         task.title = body.title
-    if body.completed is False:
+    if body.completed is False and task.completed_at is not None:
         task.completed_at = None
-    elif body.completed and task.completed_at is None:
-        task.completed_at = utcnow()
+        take_back_next(db, task)
     # Null clears these, so only a field that was sent counts.
     if "project_id" in body.model_fields_set and body.project_id != task.project_id:
         task.milestone_id = None
-    for field in body.model_fields_set & {"due_on", "due_time", "priority", "project_id", "milestone_id"}:
+    rhythm = (task.due_on, task.repeat)
+    for field in body.model_fields_set & {"due_on", "due_time", "priority", "repeat", "project_id", "milestone_id"}:
         setattr(task, field, getattr(body, field))
     if task.due_on is None and "due_time" not in body.model_fields_set:
         task.due_time = None
-    check_due_time(task)
+    if task.due_on is None and "repeat" not in body.model_fields_set:
+        task.repeat = None
+    check_due_date(task)
     check_project(db, task)
+    if (task.due_on, task.repeat) != rhythm:
+        task.repeat_anchor = task.due_on
     if body.tags is not None:
         task.tags = find_or_make_tags(db, body.tags)
         delete_unused_tags(db)
+    # Last, so that the next one copies the changes sent along.
+    if body.completed and task.completed_at is None:
+        task.completed_at = utcnow()
+        if task.repeat is not None:
+            add_next(db, task)
     db.commit()
     return task
 

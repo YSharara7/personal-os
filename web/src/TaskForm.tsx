@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent, type SubmitEvent } from 'react'
-import { formatDue } from './dates'
+import { formatDue, isoDate, REPEATS, type Repeat } from './dates'
 import type { Milestone, ProjectSummary } from './projectTypes'
 import { nextDateFor, readTypedDate } from './typedDate'
 import { Icon } from './Icon'
@@ -12,6 +12,7 @@ export type TaskFields = {
   due_on: string | null
   due_time: string | null
   priority: keyof typeof PRIORITIES | null
+  repeat: Repeat | null
   tags: string[]
   project_id: string | null
   /** Only sent from a project's page. Elsewhere it keeps its value. */
@@ -54,10 +55,12 @@ export function TaskForm({ label, submitLabel, initial, allTags, projects, proje
     const time = String(data.get('due_time'))
     const found = readTitle(String(data.get('title')), date)
     const due_time = found?.due_time ?? (time || null)
+    const repeat = found?.repeat ?? ((String(data.get('repeat')) || null) as Repeat | null)
     const saved = await onSave({
       title: found?.title ?? String(data.get('title')),
-      due_on: found?.due_on ?? (date || (due_time && nextDateFor(due_time, new Date()))),
+      due_on: found?.due_on ?? (date || (due_time ? nextDateFor(due_time, new Date()) : repeat && isoDate(new Date()))),
       due_time,
+      repeat,
       priority: (Number(data.get('priority')) || null) as TaskFields['priority'],
       tags: [...data.getAll('tags'), ...String(data.get('new_tags')).split(',')]
         .map((tag) => String(tag).trim())
@@ -104,6 +107,7 @@ export function TaskForm({ label, submitLabel, initial, allTags, projects, proje
           <p className="mb-3 ml-1 flex w-fit animate-rise items-center gap-1.5 rounded-md bg-blue-100 py-1 pr-1 pl-2 text-xs text-blue-800 dark:bg-blue-950 dark:text-blue-200">
             <Icon name="upcoming" className="size-3.5" />
             Due {formatDue(typed.due_on, typed.due_time)}
+            {typed.repeat && ` · ${REPEATS[typed.repeat]}`}
             <button
               type="button"
               aria-label={`Keep "${typed.phrase}" as text`}
@@ -152,6 +156,14 @@ export function TaskForm({ label, submitLabel, initial, allTags, projects, proje
           defaultValue={initial?.due_time?.slice(0, 5) ?? ''}
           className={field}
         />
+        <select name="repeat" aria-label="Repeat" defaultValue={initial?.repeat ?? ''} className={field}>
+          <option value="">Doesn't repeat</option>
+          {Object.entries(REPEATS).map(([value, name]) => (
+            <option key={value} value={value}>
+              {name}
+            </option>
+          ))}
+        </select>
         <select name="priority" aria-label="Priority" defaultValue={initial?.priority ?? ''} className={field}>
           <option value="">No priority</option>
           {Object.entries(PRIORITIES).map(([value, name]) => (

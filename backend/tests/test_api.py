@@ -162,6 +162,7 @@ def test_migrations_match_the_models(client):
         keys = connection.exec_driver_sql("PRAGMA foreign_key_list(tasks)").mappings()
         assert {(key["from"], key["table"], key["to"], key["on_delete"]) for key in keys} == {
             ("parent_id", "tasks", "id", "CASCADE"),
+            ("repeated_from_id", "tasks", "id", "SET NULL"),
             ("project_id", "projects", "id", "SET NULL"),
             ("milestone_id", "milestones", "id", "SET NULL"),
         }

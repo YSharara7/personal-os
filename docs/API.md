@@ -16,9 +16,9 @@ REST under `/api/v1`. While the app runs, `/docs` on its address shows the full 
 |---|---|
 | `GET /tasks` | List tasks: open ones first by due date and time, highest priority, then newest; then completed ones, latest first. `view` narrows it to `today`, `upcoming`, `overdue` (open tasks only) or `completed`, `tag` to one tag and `project_id` to one project. Subtasks come inside their task, never on their own |
 | `GET /tasks/counts` | Number of open tasks in `all`, `today`, `upcoming` and `overdue` |
-| `POST /tasks` | Create: `title`, optional `project_id`, `milestone_id` (one of that project's), `due_on`, `due_time` (needs a date), `priority` (1 low, 2 medium, 3 high) and `tags` (names, created when new) |
+| `POST /tasks` | Create: `title`, optional `project_id`, `milestone_id` (one of that project's), `due_on`, `due_time` and `repeat` (`daily`, `weekdays`, `weekly`, `monthly`, `yearly`; both need a date), `priority` (1 low, 2 medium, 3 high) and `tags` (names, created when new) |
 | `POST /tasks/{id}/subtasks` | Add a subtask: `title` |
-| `PATCH /tasks/{id}` | Change `title`, `completed`, `due_on`, `due_time`, `priority`, `project_id`, `milestone_id` or `tags`. Null clears all but the first two and `tags`; changing the project clears the milestone, and clearing the date clears the time; `tags` replaces the whole list. Subtasks only have `title` and `completed` |
+| `PATCH /tasks/{id}` | Change `title`, `completed`, `due_on`, `due_time`, `repeat`, `priority`, `project_id`, `milestone_id` or `tags`. Null clears all but the first two and `tags`; changing the project clears the milestone, and clearing the date clears the time and repeat. Completing a repeating task adds the next one, and undoing that takes it back unless it was changed; `tags` replaces the whole list. Subtasks only have `title` and `completed` |
 | `DELETE /tasks/{id}` | Delete permanently, with its subtasks |
 | `GET /tags` | Every tag in use, with its number of open tasks |
 | `GET /projects` | All projects, newest first, with task counts but without notes |

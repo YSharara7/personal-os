@@ -1,6 +1,15 @@
 /** The local date as YYYY-MM-DD, which is how Swedish writes dates. */
 export const isoDate = (date: Date) => date.toLocaleDateString('sv-SE')
 
+export const REPEATS = {
+  daily: 'Every day',
+  weekdays: 'Every weekday',
+  weekly: 'Every week',
+  monthly: 'Every month',
+  yearly: 'Every year',
+}
+export type Repeat = keyof typeof REPEATS
+
 export function addDays(date: Date, days: number) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
 }

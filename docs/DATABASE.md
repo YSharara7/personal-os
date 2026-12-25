@@ -28,6 +28,9 @@ Data principles, schema and migration rules.
 | `due_on` | date, nullable | A calendar day with no time or zone |
 | `due_time` | time, nullable | Clock time on the laptop, without a zone. Needs `due_on` |
 | `priority` | integer, nullable | 1 low, 2 medium, 3 high, checked by the API. Null means none |
+| `repeat` | text, nullable | `daily`, `weekdays`, `weekly`, `monthly` or `yearly`. Needs `due_on`. Only the open task of a series has it |
+| `repeat_anchor` | date, nullable | The due date the series counts from, so the 31st stays the 31st after February |
+| `repeated_from_id` | task id, nullable | The completed task this one follows |
 | `parent_id` | task id, nullable | Set on subtasks, one level deep. Deleting a task deletes its subtasks |
 | `project_id` | project id, nullable | Cleared when the project is deleted |
 | `milestone_id` | milestone id, nullable | Always a milestone of the same project, checked by the API |

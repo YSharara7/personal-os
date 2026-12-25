@@ -1,6 +1,6 @@
-import { addDays, isoDate } from './dates.ts'
+import { addDays, isoDate, type Repeat } from './dates.ts'
 
-/** Finds a date or time written in a task title, such as "Call mum tomorrow at 6pm". */
+/** Finds a date or time written in a task title, such as "Call mum tomorrow at 6pm" or "Trash every Monday". */
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
@@ -8,6 +8,7 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
 const month =
   '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)'
 const day = [
+  `every\\s+(?:day|weekday|week|month|year|${WEEKDAYS.join('|')}|mon|tues?|wed|thu(?:rs?)?|fri|sat|sun)`,
   'today|tonight|tomorrow|tmrw?',
   `(?:(?:next|this)\\s+)?(?:${WEEKDAYS.join('|')}|mon|tues?|wed|thu(?:rs?)?|fri)`,
   '(?:next|this|on)\\s+(?:sat|sun)', // alone, these are ordinary words
@@ -64,13 +65,27 @@ function readTime(text: string, tonight: boolean): string | undefined {
   return `${String(hour).padStart(2, '0')}:${minuteText}`
 }
 
+/** The first date of "every …". A day of the week may be today; the others start on the chosen date. */
+function readRepeat(text: string, chosenDate: string, time: string | null, now: Date): [string, Repeat] {
+  const unit = text.split(/\s+/)[1]!
+  const first = time ? new Date(`${nextDateFor(time, now)}T00:00`) : addDays(now, 0)
+  if (unit === 'weekday') {
+    const day = first.getDay()
+    return [isoDate(addDays(first, day === 6 ? 2 : day === 0 ? 1 : 0)), 'weekdays']
+  }
+  const units: Record<string, Repeat> = { day: 'daily', week: 'weekly', month: 'monthly', year: 'yearly' }
+  if (units[unit]) return [chosenDate || isoDate(first), units[unit]]
+  const weekday = WEEKDAYS.findIndex((name) => name.startsWith(unit.slice(0, 3)))
+  return [isoDate(addDays(first, (weekday - first.getDay() + 7) % 7)), 'weekly']
+}
+
 /** The next day on which this time is still to come. */
 export function nextDateFor(due_time: string, now: Date) {
   const nowTime = now.toTimeString().slice(0, 5)
   return isoDate(addDays(now, due_time > nowTime ? 0 : 1))
 }
 
-export type TypedDate = { phrase: string; title: string; due_on: string; due_time: string | null }
+export type TypedDate = { phrase: string; title: string; due_on: string; due_time: string | null; repeat: Repeat | null }
 
 /** `chosenDate` is used when only a time was typed. */
 export function readTypedDate(text: string, chosenDate: string, now: Date): TypedDate | undefined {
@@ -84,7 +99,10 @@ export function readTypedDate(text: string, chosenDate: string, now: Date): Type
 
     const due_time = timeText ? readTime(timeText, dayText === 'tonight') : null
     if (due_time === undefined) continue
-    const due_on = dayText ? readDay(dayText, now) : chosenDate || nextDateFor(due_time!, now)
+    const [first, repeat] = dayText?.startsWith('every')
+      ? readRepeat(dayText, chosenDate, due_time, now)
+      : [undefined, null]
+    const due_on = first ?? (dayText ? readDay(dayText, now) : chosenDate || nextDateFor(due_time!, now))
     if (!due_on) continue
 
     const title = (text.slice(0, match.index) + ' ' + text.slice(match.index + phrase.length))
@@ -92,7 +110,7 @@ export function readTypedDate(text: string, chosenDate: string, now: Date): Type
       .replace(/^[\s,:-]+|[\s,:-]+$/g, '')
       .replace(/ ([,.!?])/g, '$1')
     if (!/[\p{L}\p{N}]/u.test(title)) continue
-    return { phrase, title, due_on, due_time }
+    return { phrase, title, due_on, due_time, repeat }
   }
   return undefined
 }

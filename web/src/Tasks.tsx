@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, message } from './api'
-import { formatDue, isoDate } from './dates'
+import { formatDue, isoDate, REPEATS } from './dates'
 import { Icon } from './Icon'
 import { PageHeader } from './PageHeader'
 import { SubtaskInput } from './SubtaskInput'
@@ -243,6 +243,12 @@ export function Tasks({ view, tag, allTags, projects, project, onNavigate, onOpe
                         <Icon name="upcoming" className="size-3.5" />
                         {when === 'overdue' && 'Overdue · '}
                         {formatDue(task.due_on, task.due_time)}
+                      </span>
+                    )}
+                    {task.repeat && (
+                      <span className="flex items-center gap-1">
+                        <Icon name="repeat" className="size-3.5" />
+                        {REPEATS[task.repeat]}
                       </span>
                     )}
                     {task.priority && (

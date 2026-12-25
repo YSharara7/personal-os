@@ -41,7 +41,29 @@ test('a time alone uses the date already chosen', () => {
   assert.deepEqual(read('Call at 2pm', '2026-12-30'), ['Call', '2026-12-30', '14:00'])
 })
 
+const repeats: [string, string, string, string | null, string][] = [
+  ['Trash every Monday at 8pm', 'Trash', '2026-12-28', '20:00', 'weekly'],
+  ['Gym every Thursday', 'Gym', '2026-12-24', null, 'weekly'],
+  ['Gym every thu at 2pm', 'Gym', '2026-12-31', '14:00', 'weekly'],
+  ['Stretch every day', 'Stretch', '2026-12-24', null, 'daily'],
+  ['Stretch every day at 7:30am', 'Stretch', '2026-12-25', '07:30', 'daily'],
+  ['Standup every weekday 9am', 'Standup', '2026-12-25', '09:00', 'weekdays'],
+  ['Pay rent every month', 'Pay rent', '2026-12-24', null, 'monthly'],
+]
+for (const [text, ...expected] of repeats) {
+  test(text, () => {
+    const found = readTypedDate(text, '', NOW)
+    assert.deepEqual(found && [found.title, found.due_on, found.due_time, found.repeat], expected)
+  })
+}
+
+test('a repeat starts on the date already chosen', () => {
+  assert.equal(readTypedDate('Pay rent every month', '2027-01-01', NOW)?.due_on, '2027-01-01')
+})
+
 for (const text of [
+  'Check every room',
+  'Every day',
   "Read today's news",
   'The cat sat in the sun',
   'Meet at 5 Main Street',

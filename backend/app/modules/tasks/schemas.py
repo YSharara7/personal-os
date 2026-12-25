@@ -16,6 +16,7 @@ LocalTime = Annotated[time, AfterValidator(without_zone)]
 TagName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50, pattern=r"^[^,]*$")]
 TagNames = Annotated[list[TagName], Field(max_length=20)]
 Priority = Literal[1, 2, 3]  # low, medium, high
+Repeat = Literal["daily", "weekdays", "weekly", "monthly", "yearly"]
 View = Literal["today", "upcoming", "overdue", "completed"]
 
 
@@ -26,6 +27,7 @@ class TaskCreate(BaseModel):
     due_on: date | None = None
     due_time: LocalTime | None = None
     priority: Priority | None = None
+    repeat: Repeat | None = None
     project_id: uuid.UUID | None = None
     milestone_id: uuid.UUID | None = None
     tags: TagNames = []
@@ -45,6 +47,7 @@ class TaskUpdate(BaseModel):
     due_on: date | None = None
     due_time: LocalTime | None = None
     priority: Priority | None = None
+    repeat: Repeat | None = None
     project_id: uuid.UUID | None = None
     milestone_id: uuid.UUID | None = None
     tags: TagNames | None = None
@@ -67,6 +70,7 @@ class TaskOut(BaseModel):
     due_on: date | None
     due_time: time | None
     priority: Priority | None
+    repeat: Repeat | None
     project_id: uuid.UUID | None
     milestone_id: uuid.UUID | None
     tags: list[Annotated[str, BeforeValidator(lambda tag: getattr(tag, "name", tag))]]
