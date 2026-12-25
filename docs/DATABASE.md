@@ -62,9 +62,13 @@ A log entry has `project_id`, `happened_on` and `text`. A photo has `log_entry_i
 
 `name` is unique, ignoring case. `task_tags` links tags to tasks. A tag is deleted when no task uses it.
 
+### habits and habit_logs
+
+A habit has `name`, `color` and `days`, a JSON list of the weekdays it is planned for (0 is Monday). `habit_logs` has one row per habit and day done (`habit_id`, `done_on`), deleted with the habit. Streaks are calculated, not stored.
+
 ## Planned tables
 
-- **MVP:** `habits`, `habit_logs`, `journal_entries`, `settings`
+- **MVP:** `journal_entries`, `settings`
 - **Then:** `goals`, `calendar_events`, `attachments`, `links`
 - **Health:** `metrics`, `measurements`, `sleep_sessions`, `exercises`, `workouts`, `workout_sets`
 - **Finance:** `accounts`, `transactions`, `categories`, `budgets`, `subscriptions`

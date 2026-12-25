@@ -3,6 +3,7 @@
 @theme {
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --animate-rise: rise 0.2s ease-out;
+  --animate-pop: pop 0.35s ease-out;
   --animate-late: appear 0.2s 0.3s both;
 }
 
@@ -60,13 +61,53 @@
   opacity: 0.6;
 }
 .round-check:checked {
-  color: var(--color-blue-600);
+  color: var(--check-color, var(--color-blue-600));
   background: currentColor;
   animation: pop 0.25s ease-out;
 }
 .round-check:checked::after {
   border-color: white;
   opacity: 1;
+}
+
+/* A ring that spreads from a habit when it is ticked. */
+.burst {
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--check-color);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  animation: burst 0.6s ease-out;
+}
+@keyframes burst {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+.confetti {
+  position: absolute;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 2px;
+  opacity: 0;
+  pointer-events: none;
+  animation: confetti 1.6s cubic-bezier(0.1, 0.7, 0.4, 1);
+}
+@keyframes confetti {
+  0%,
+  55% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--x), var(--y)) rotate(var(--turn));
+  }
 }
 
 ::view-transition-group(*) {

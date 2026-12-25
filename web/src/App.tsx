@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { api, message } from './api'
 import { Backups, type BackupStatus } from './Backups'
+import { Habits } from './Habits'
 import { Icon } from './Icon'
 import { ProjectPage } from './ProjectPage'
 import { Projects } from './Projects'
 import type { ProjectSummary } from './projectTypes'
 import { Tasks, VIEWS, type View } from './Tasks'
 
-type Page = View | 'projects' | 'backups'
+type Page = View | 'habits' | 'projects' | 'backups'
 /** Where the user is. At most one of `tag` and `project` is set. */
 type Place = { page: Page; tag?: string; project?: string }
 type Tag = { name: string; open_tasks: number }
@@ -22,6 +23,7 @@ export function App() {
   const [projectsError, setProjectsError] = useState('')
   const [tags, setTags] = useState<Tag[]>([])
   const [counts, setCounts] = useState<Counts>()
+  const [topStreak, setTopStreak] = useState(0)
   const [status, setStatus] = useState<BackupStatus>()
   const [statusError, setStatusError] = useState('')
 
@@ -29,6 +31,10 @@ export function App() {
   const loadCounts = useCallback(() => {
     api<Counts>('GET', '/tasks/counts').then(setCounts, () => setCounts(undefined))
     api<Tag[]>('GET', '/tags').then(setTags, () => setTags([]))
+    api<{ streak: number }[]>('GET', '/habits').then(
+      (habits) => setTopStreak(Math.max(0, ...habits.map((habit) => habit.streak))),
+      () => setTopStreak(0),
+    )
     api<ProjectSummary[]>('GET', '/projects').then(
       (loaded) => {
         setProjects(loaded)
@@ -38,7 +44,7 @@ export function App() {
     )
   }, [])
 
-  // Also after every task change, through onLoaded.
+  // Also after every change to a task or habit.
   useEffect(loadCounts, [loadCounts, page])
 
   const loadStatus = useCallback(async () => {
@@ -102,6 +108,21 @@ export function App() {
             )
           })}
           <div className="flex flex-col gap-0.5 pt-4">
+            {navItem(
+              { page: 'habits' },
+              'Habits',
+              <Icon name="habits" className="size-4.5" />,
+              topStreak > 0 && (
+                <span
+                  key={topStreak}
+                  title="Your top streak, in days"
+                  className="flex animate-pop items-center gap-0.5 text-xs font-medium text-orange-700 tabular-nums dark:text-orange-400"
+                >
+                  <Icon name="flame" className="size-3.5" />
+                  {topStreak}
+                </span>
+              ),
+            )}
             {navItem({ page: 'projects' }, 'Projects', <Icon name="projects" className="size-4.5" />)}
             {projects
               ?.filter(({ id, status }) => status !== 'done' || id === project)
@@ -145,6 +166,8 @@ export function App() {
       <main className="relative min-w-0 flex-1 overflow-y-auto px-6 py-8 lg:px-12">
         {page === 'backups' ? (
           <Backups status={status} loadError={statusError} reload={loadStatus} />
+        ) : page === 'habits' ? (
+          <Habits onChanged={loadCounts} />
         ) : page === 'projects' && project ? (
           <ProjectPage
             key={project}

@@ -36,7 +36,7 @@ def test_every_api_route_needs_the_token(client):
     assert paths
     for path, methods in paths.items():
         for method in methods:
-            url = re.sub(r"{\w+_id}", str(uuid.uuid4()), path)
+            url = re.sub(r"{\w+_id}", str(uuid.uuid4()), path).replace("{done_on}", "2026-01-01")
             response = client.request(method, url, headers={"Authorization": ""})
             assert response.status_code == 401, (method, path)
 

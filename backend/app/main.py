@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from app.core.db import make_engine, migrate
 from app.modules.backups.routes import router as backups_router
 from app.modules.backups.service import back_up_if_due
+from app.modules.habits.routes import router as habits_router
 from app.modules.projects.build_routes import router as build_router
 from app.modules.projects.routes import milestones_router
 from app.modules.projects.routes import router as projects_router
@@ -59,6 +60,7 @@ def create_app(token: str | None = None, web_dir: Path | None = None) -> FastAPI
     api.include_router(projects_router)
     api.include_router(milestones_router)
     api.include_router(build_router)
+    api.include_router(habits_router)
     api.include_router(backups_router)
     app.include_router(api)
 
