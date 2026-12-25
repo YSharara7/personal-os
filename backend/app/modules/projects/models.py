@@ -16,6 +16,40 @@ class Milestone(Base):
     completed_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
 
 
+class Part(Base):
+    __tablename__ = "parts"
+
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    name: Mapped[str]
+    quantity: Mapped[int] = mapped_column(default=1)
+    unit_price_cents: Mapped[int | None]
+    currency: Mapped[str] = mapped_column(default="USD")
+    link: Mapped[str] = mapped_column(default="")
+    status: Mapped[str] = mapped_column(default="needed")
+
+
+class Photo(Base):
+    """Stored in the database, so that a backup is always complete."""
+
+    __tablename__ = "photos"
+
+    log_entry_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("log_entries.id", ondelete="CASCADE"))
+    # Deferred: listing photos must not load every image.
+    data: Mapped[bytes] = mapped_column(deferred=True)
+
+
+class LogEntry(Base):
+    __tablename__ = "log_entries"
+
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    happened_on: Mapped[date]
+    text: Mapped[str]
+
+    photos: Mapped[list[Photo]] = relationship(
+        order_by=(Photo.created_at, Photo.id), cascade="all, delete", passive_deletes=True
+    )
+
+
 class Project(Base):
     __tablename__ = "projects"
 
@@ -29,4 +63,10 @@ class Project(Base):
 
     milestones: Mapped[list[Milestone]] = relationship(
         order_by=(Milestone.created_at, Milestone.id), cascade="all, delete", passive_deletes=True
+    )
+    parts: Mapped[list[Part]] = relationship(
+        order_by=(Part.created_at, Part.id), cascade="all, delete", passive_deletes=True
+    )
+    log_entries: Mapped[list[LogEntry]] = relationship(
+        order_by=(LogEntry.happened_on.desc(), LogEntry.created_at.desc()), cascade="all, delete", passive_deletes=True
     )

@@ -93,3 +93,52 @@ def test_milestones_and_deleting_keep_the_tasks(client):
     assert (task["title"], task["project_id"], task["milestone_id"]) == ("Print arms", None, None)
     assert client.get(url).status_code == 404
     assert client.patch(f"{MILESTONES}/{second['id']}", json={"title": "x"}).status_code == 404
+
+
+def test_parts_list(client):
+    project = add(client, PROJECTS, name="Drone")
+    part = add(client, f"{PROJECTS}/{project['id']}/parts", name="Motor")
+    assert (part["quantity"], part["unit_price_cents"], part["currency"], part["status"]) == (1, None, "USD", "needed")
+    url = f"/api/v1/parts/{part['id']}"
+    change = {"quantity": 4, "unit_price_cents": 1999, "link": "https://example.com/motor", "status": "ordered"}
+    client.patch(url, json=change)
+    [listed] = client.get(f"{PROJECTS}/{project['id']}").json()["parts"]
+    assert listed == {**part, **change}
+    assert client.patch(url, json={"unit_price_cents": None, "link": ""}).json()["unit_price_cents"] is None
+    assert client.delete(url).status_code == 204
+    assert client.get(f"{PROJECTS}/{project['id']}").json()["parts"] == []
+
+
+@pytest.mark.parametrize(
+    "body", [{"quantity": 0}, {"unit_price_cents": -1}, {"link": "javascript:alert(1)"}, {"status": "lost"}, {"name": ""}]
+)
+def test_bad_parts_are_rejected(client, body):
+    project = add(client, PROJECTS, name="Drone")
+    part = add(client, f"{PROJECTS}/{project['id']}/parts", name="Motor")
+    assert client.patch(f"/api/v1/parts/{part['id']}", json=body).status_code == 422
+
+
+def test_build_log_with_photos(client):
+    project = add(client, PROJECTS, name="Drone")
+    url = f"{PROJECTS}/{project['id']}"
+    newer = add(client, f"{url}/log-entries", text="It hovers!\nFor 3 seconds.", happened_on="2027-02-02")
+    older = add(client, f"{url}/log-entries", text="Frame done", happened_on="2027-01-01")
+    assert [e["id"] for e in client.get(url).json()["log_entries"]] == [newer["id"], older["id"]]
+
+    photos = f"/api/v1/log-entries/{newer['id']}/photos"
+    jpeg = b"\xff\xd8\xff" + b"pixels" * 100
+    as_jpeg = {"Content-Type": "image/jpeg"}
+    first, second = [client.post(photos, content=jpeg, headers=as_jpeg).json()["photos"][-1] for _ in range(2)]
+    image = client.get(f"/api/v1/photos/{first}")
+    assert (image.content, image.headers["content-type"]) == (jpeg, "image/jpeg")
+    assert client.post(photos, content=b"<svg onload=alert(1)>", headers=as_jpeg).status_code == 400
+    assert client.post(photos, content=jpeg + bytes(5_000_000), headers=as_jpeg).status_code == 413
+    assert client.delete(f"/api/v1/photos/{second}").status_code == 204
+    assert client.get(url).json()["log_entries"][0]["photos"] == [first]
+
+    entry_url = f"/api/v1/log-entries/{newer['id']}"
+    assert client.patch(entry_url, json={"happened_on": "2026-12-31"}).json()["text"] == newer["text"]
+    assert client.get(url).json()["log_entries"][0]["id"] == older["id"]
+    assert client.delete(url).status_code == 204
+    assert client.get(f"/api/v1/photos/{first}").status_code == 404
+    assert client.patch(entry_url, json={"text": "x"}).status_code == 404
