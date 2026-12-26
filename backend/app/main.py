@@ -20,6 +20,7 @@ from app.modules.habits.routes import router as habits_router
 from app.modules.projects.build_routes import router as build_router
 from app.modules.projects.routes import milestones_router
 from app.modules.projects.routes import router as projects_router
+from app.modules.reminders import service as reminders
 from app.modules.sleep.routes import router as sleep_router
 from app.modules.tasks.routes import router as tasks_router
 from app.modules.tasks.routes import tags_router
@@ -36,7 +37,7 @@ def require_token(
 
 
 async def notice_change(request: Request) -> None:
-    """What the calendar shows may have changed, so Google's copy is updated soon."""
+    """What the calendar shows may have changed, so the reminders and Google's copy are updated soon."""
     if request.method != "GET":
         request.app.state.calendar_changed.set()
 
@@ -52,6 +53,7 @@ async def lifespan(app: FastAPI):
         changed: asyncio.Event = app.state.calendar_changed
         while True:
             changed.clear()
+            await asyncio.to_thread(reminders.update, app)
             await asyncio.to_thread(calendar.sync, app)
             try:
                 await asyncio.wait_for(changed.wait(), 900)
@@ -77,6 +79,8 @@ def create_app(token: str | None = None, web_dir: Path | None = None) -> FastAPI
     app.state.backup_error = None
     app.state.calendar = calendar.State()
     app.state.calendar_changed = asyncio.Event()
+    # What Windows was last given. None until the first time.
+    app.state.reminders = None
     migrate(app.state.engine)
 
     api = APIRouter(prefix="/api/v1", dependencies=[Depends(require_token)])
