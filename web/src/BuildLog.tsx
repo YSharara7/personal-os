@@ -54,6 +54,7 @@ const inOrder = (entries: LogEntry[]) => entries.toSorted((a, b) => b.happened_o
 
 export function BuildLog({ projectId, entries, run, onChange }: Props) {
   const [busy, setBusy] = useState(false)
+  const [chosen, setChosen] = useState(0)
   const [photoErrors, setPhotoErrors] = useState<string[]>([])
   const [deleting, setDeleting] = useState<string>()
   const [opened, setOpened] = useState<{ entry: LogEntry; photo: string; url: string }>()
@@ -89,6 +90,7 @@ export function BuildLog({ projectId, entries, run, onChange }: Props) {
     })
     if (added) {
       form.reset()
+      setChosen(0)
       await upload(entry!.id, files)
     }
     setBusy(false)
@@ -130,15 +132,21 @@ export function BuildLog({ projectId, entries, run, onChange }: Props) {
             defaultValue={isoDate(new Date())}
             className={field}
           />
-          <input
-            name="photos"
-            type="file"
-            aria-label="Photos"
-            accept="image/*"
-            multiple
-            className={`min-w-0 flex-1 text-xs file:mr-2 file:cursor-pointer file:rounded-md file:border-0 file:bg-neutral-100 file:px-3 file:py-1.5 file:text-sm dark:file:bg-neutral-700 dark:file:text-neutral-100 ${quietText}`}
-          />
-          <button disabled={busy} className={primaryButton}>
+          <label
+            className={`cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-blue-500 ${quietButton}`}
+          >
+            {chosen === 0 ? 'Add photos' : chosen === 1 ? '1 photo chosen' : `${chosen} photos chosen`}
+            <input
+              name="photos"
+              type="file"
+              aria-label="Photos"
+              accept="image/*"
+              multiple
+              onChange={(e) => setChosen(e.target.files?.length ?? 0)}
+              className="sr-only"
+            />
+          </label>
+          <button disabled={busy} className={`ml-auto ${primaryButton}`}>
             {busy ? 'Saving…' : 'Add to log'}
           </button>
         </div>

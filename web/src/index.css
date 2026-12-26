@@ -34,11 +34,11 @@
 .intro header {
   animation: intro 1.6s cubic-bezier(0.3, 0, 0.1, 1) backwards;
 }
-.intro .zoom,
+.intro .place,
 .intro > svg {
   animation: rise 0.45s 1.2s ease-out backwards;
 }
-.intro .place + .place .zoom {
+.intro .place + .place {
   animation-delay: 1.35s;
 }
 @keyframes intro {

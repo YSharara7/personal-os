@@ -447,22 +447,14 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
 
   return (
     <div className={`relative m-auto w-full max-w-6xl ${intro ? 'intro' : ''}`}>
-      {/* The paths between the places. They are only visible in the gaps. */}
+      {/* The paths from the greeting to the columns. They end behind the first cards. */}
       <svg
         aria-hidden
         viewBox="0 0 100 100"
         preserveAspectRatio="none"
         className="absolute inset-0 hidden size-full text-neutral-300 lg:block dark:text-neutral-700"
       >
-        {[
-          'M50 8 Q30 6 17 28',
-          'M50 8 Q70 6 83 26',
-          'M50 8 V70',
-          'M17 28 V80',
-          'M83 26 V85',
-          'M17 70 Q34 84 50 75',
-          'M83 62 Q66 84 50 75',
-        ].map((path) => (
+        {['M50 8 Q40 6 28 14', 'M50 8 Q60 6 72 14'].map((path) => (
           <path
             key={path}
             d={path}

@@ -238,13 +238,6 @@ export function Habits() {
           )}
         </section>
       )}
-      {habits?.length === 0 && (
-        <div className={`mt-16 flex animate-rise flex-col items-center gap-3 text-sm ${quietText}`}>
-          <Icon name="habits" className="size-12 text-neutral-300 dark:text-neutral-600" />
-          <p>No habits yet. What do you want to do regularly?</p>
-        </div>
-      )}
-
       <form onSubmit={add} className="mt-5 flex max-w-xl gap-2">
         <input
           name="name"
@@ -258,6 +251,13 @@ export function Habits() {
         />
         <button className={primaryButton}>Add habit</button>
       </form>
+
+      {habits?.length === 0 && (
+        <div className={`mt-16 flex animate-rise flex-col items-center gap-3 text-sm ${quietText}`}>
+          <Icon name="habits" className="size-12 text-neutral-300 dark:text-neutral-600" />
+          <p>No habits yet. What do you want to do regularly?</p>
+        </div>
+      )}
 
       <ul className="mt-5 grid items-start gap-4 lg:grid-cols-2">
         {habits?.map((habit) => {

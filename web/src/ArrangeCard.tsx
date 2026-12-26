@@ -38,6 +38,13 @@ export function ArrangeCard({ name, arranging, layout, onMove, children }: Props
         if (dragged && dragged !== name) onMove(moveCard(layout, dragged, column, index), `${titleOf(dragged)} moved`)
       }}
     >
+      {/* The path from the place above, whichever that is. */}
+      {(index > 0 || column === 1) && (
+        <span
+          aria-hidden
+          className="absolute -top-6 left-1/2 hidden h-6 w-0.5 bg-[repeating-linear-gradient(currentColor_0_4px,transparent_4px_10px)] text-neutral-300 lg:block dark:text-neutral-700"
+        />
+      )}
       <div inert={arranging}>{children}</div>
       {arranging && (
         <div
