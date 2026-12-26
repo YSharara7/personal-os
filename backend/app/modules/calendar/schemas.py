@@ -22,6 +22,8 @@ class CalendarStatus(BaseModel):
     connecting: bool
     synced_at: datetime | None
     error: str | None
+    # Connected, but the user has to sign in again.
+    sign_in_ended: bool
 
 
 class EventOut(BaseModel):

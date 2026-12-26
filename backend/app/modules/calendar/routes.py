@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -21,13 +21,19 @@ def get_status(request: Request):
         connecting=state.attempt is not None,
         synced_at=state.synced_at,
         error=state.error,
+        sign_in_ended=state.sign_in_ended,
     )
 
 
 @router.post("/connect", response_model=CalendarStatus, status_code=202)
-def connect(body: GoogleClient, request: Request):
-    """Opens Google's sign-in page in the browser. The status tells when it is done."""
-    service.connect(request.app, body.model_dump())
+def connect(request: Request, body: GoogleClient | None = None):
+    """Opens Google's sign-in page in the browser. The status tells when it is done.
+
+    Without a client it signs in again with the stored one."""
+    client = body.model_dump() if body else service.stored()
+    if client is None:
+        raise HTTPException(400, "Connect Google Calendar first")
+    service.connect(request.app, client)
     return get_status(request)
 
 

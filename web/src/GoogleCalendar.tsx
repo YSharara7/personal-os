@@ -15,7 +15,13 @@ export type CalendarEvent = {
   ends_at: string | null
 }
 
-type Status = { connected: boolean; connecting: boolean; synced_at: string | null; error: string | null }
+export type GoogleStatus = {
+  connected: boolean
+  connecting: boolean
+  synced_at: string | null
+  error: string | null
+  sign_in_ended: boolean
+}
 
 export const eventsOn = (events: CalendarEvent[], day: string) =>
   events.filter((event) => event.starts_on <= day && event.ends_on >= day)
@@ -30,13 +36,13 @@ export function eventText(event: CalendarEvent) {
 
 /** Connects to Google Calendar, and shows how the connection is doing. */
 export function GoogleCalendar({ onSynced }: { onSynced: () => void }) {
-  const [status, setStatus] = useState<Status>()
+  const [status, setStatus] = useState<GoogleStatus>()
   const [error, setError] = useState('')
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [client, setClient] = useState({ client_id: '', client_secret: '' })
 
-  const run = useCallback(async (action: () => Promise<Status>) => {
+  const run = useCallback(async (action: () => Promise<GoogleStatus>) => {
     setBusy(true)
     try {
       setStatus(await action())
@@ -48,13 +54,13 @@ export function GoogleCalendar({ onSynced }: { onSynced: () => void }) {
     }
   }, [])
 
-  useEffect(() => void run(() => api<Status>('GET', '/calendar')), [run])
+  useEffect(() => void run(() => api<GoogleStatus>('GET', '/calendar')), [run])
 
   // The user signs in with the browser, so ask until that is done.
   const connecting = status?.connecting
   useEffect(() => {
     if (!connecting) return
-    const timer = setInterval(() => void run(() => api<Status>('GET', '/calendar')), 1500)
+    const timer = setInterval(() => void run(() => api<GoogleStatus>('GET', '/calendar')), 1500)
     return () => clearInterval(timer)
   }, [connecting, run])
 
@@ -80,14 +86,14 @@ export function GoogleCalendar({ onSynced }: { onSynced: () => void }) {
 
   function connect(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    void run(() => api<Status>('POST', '/calendar/connect', client))
+    void run(() => api<GoogleStatus>('POST', '/calendar/connect', client))
   }
 
   const disconnect = () =>
     void run(async () => {
       await api('DELETE', '/calendar/connection')
       onSynced()
-      return api<Status>('GET', '/calendar')
+      return api<GoogleStatus>('GET', '/calendar')
     })
 
   const problem = error || status?.error
@@ -105,10 +111,19 @@ export function GoogleCalendar({ onSynced }: { onSynced: () => void }) {
                 : 'Connected'
               : status && 'Shows your events here. PersonalOS can only read them.'}
         </p>
-        {status?.connected && !status.connecting && (
+        {status?.sign_in_ended && !status.connecting && (
           <button
             disabled={busy}
-            onClick={() => void run(() => api<Status>('POST', '/calendar/sync'))}
+            onClick={() => void run(() => api<GoogleStatus>('POST', '/calendar/connect'))}
+            className={primaryButton}
+          >
+            Sign in again
+          </button>
+        )}
+        {status?.connected && !status.sign_in_ended && !status.connecting && (
+          <button
+            disabled={busy}
+            onClick={() => void run(() => api<GoogleStatus>('POST', '/calendar/sync'))}
             className={quietButton}
           >
             Sync now

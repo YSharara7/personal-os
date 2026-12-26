@@ -2,6 +2,7 @@ import json
 import threading
 import time
 from datetime import datetime
+from io import BytesIO
 from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import urlopen
@@ -36,7 +37,7 @@ class FakeGoogle:
 
     def request(self, url, form=None, token=None):
         if self.error:
-            raise service.CalendarError(self.error)
+            raise self.error
         if form is not None:
             self.forms.append((url, form))
             return {"access_token": "access", "refresh_token": "refresh", "scope": self.scope}
@@ -81,8 +82,8 @@ def answer_with(monkeypatch, **fields):
     return opened
 
 
-def connect(client):
-    assert client.post(f"{CALENDAR}/connect", json=CLIENT).status_code == 202
+def connect(client, body=CLIENT):
+    assert client.post(f"{CALENDAR}/connect", json=body).status_code == 202
     for _ in range(100):
         status = client.get(CALENDAR).json()
         if not status["connecting"]:
@@ -119,7 +120,7 @@ def test_connect_copies_events_and_disconnect_forgets_everything(client, google,
     assert "secret" not in client.get(CALENDAR).text
 
     assert client.delete(f"{CALENDAR}/connection").status_code == 204
-    assert client.get(CALENDAR).json() == {"connected": False, "connecting": False, "synced_at": None, "error": None}
+    assert client.get(CALENDAR).json() == {"connected": False, "connecting": False, "synced_at": None, "error": None, "sign_in_ended": False}
     assert (events(client), service.vault) == ([], {})
     assert google.forms[-1] == (service.REVOKE_URL, {"token": "refresh"})
 
@@ -170,12 +171,34 @@ def test_a_failed_sync_keeps_the_last_copy(client, google, monkeypatch):
     answer_with(monkeypatch, code="the-code")
     connect(client)
     before = events(client)
-    google.error = "Could not reach Google"
+    google.error = service.CalendarError("Could not reach Google")
     assert client.post(f"{CALENDAR}/sync").json()["error"] == "Could not reach Google"
     assert events(client) == before
     google.error = None
     assert client.post(f"{CALENDAR}/sync").json()["error"] is None
     assert events(client) == before
+
+
+def test_sign_in_again_without_the_client(client, google, monkeypatch):
+    google.pages = [[timed("Dentist", local("2027-01-05T15:00"), local("2027-01-05T16:00"))]]
+    assert client.post(f"{CALENDAR}/connect").status_code == 400
+    answer_with(monkeypatch, code="the-code")
+    connect(client)
+    google.error = service.SignInEnded("The Google sign-in has ended")
+    status = client.post(f"{CALENDAR}/sync").json()
+    assert (status["connected"], status["sign_in_ended"], len(events(client))) == (True, True, 1)
+    google.error = None
+    status = connect(client, None)
+    assert (status["connected"], status["sign_in_ended"], status["error"]) == (True, False, None)
+
+
+def test_google_ending_the_sign_in_is_recognized(monkeypatch):
+    def refuse(*args, **kwargs):
+        raise HTTPError("https://example.com", 400, "Bad Request", None, BytesIO(b'{"error": "invalid_grant"}'))
+
+    monkeypatch.setattr(service, "urlopen", refuse)
+    with pytest.raises(service.SignInEnded):
+        service.request(service.TOKEN_URL, {})
 
 
 def test_refuses_something_that_is_not_a_client_id(client):
@@ -184,7 +207,7 @@ def test_refuses_something_that_is_not_a_client_id(client):
 
 @pytest.mark.parametrize(
     ("body", "expected"),
-    [('{"error": "invalid_grant"}', "sign-in has ended"), ('"reason": "accessNotConfigured"', "Turn on"), ("private text", "refused")],
+    [('"reason": "accessNotConfigured"', "Turn on"), ("private text", "refused")],
 )
 def test_errors_are_explained_without_googles_text(body, expected):
     assert expected in service.explain(400, body)

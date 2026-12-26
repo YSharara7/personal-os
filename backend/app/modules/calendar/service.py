@@ -43,12 +43,17 @@ class CalendarError(Exception):
     """The message is shown to the user."""
 
 
+class SignInEnded(CalendarError):
+    """Google ends it after 7 days while the user's Google project is in testing."""
+
+
 @dataclass
 class State:
     """Lasts as long as the app is open."""
 
     synced_at: datetime | None = None
     error: str | None = None
+    sign_in_ended: bool = False
     # The sign-in being waited for. A newer one replaces it.
     attempt: object | None = None
 
@@ -66,14 +71,15 @@ def request(url: str, form: dict[str, str] | None = None, token: str | None = No
         with urlopen(Request(url, data, headers), timeout=10) as response:
             return json.loads(response.read() or b"{}")
     except HTTPError as e:
-        raise CalendarError(explain(e.code, e.read().decode(errors="replace"))) from None
+        body = e.read().decode(errors="replace")
+        if "invalid_grant" in body:
+            raise SignInEnded("The Google sign-in has ended") from None
+        raise CalendarError(explain(e.code, body)) from None
     except (OSError, HTTPException, ValueError):
         raise CalendarError("Could not reach Google. PersonalOS tries again every 15 minutes") from None
 
 
 def explain(code: int, body: str) -> str:
-    if "invalid_grant" in body:
-        return "The Google sign-in has ended. Disconnect, then connect again"
     if "invalid_client" in body or "unauthorized_client" in body:
         return "Google doesn't recognize this client ID and secret"
     if "accessNotConfigured" in body or "SERVICE_DISABLED" in body:
@@ -247,10 +253,10 @@ def sync(app: FastAPI) -> None:
         try:
             events = fetch(credentials)
         except CalendarError as e:
-            state.error = str(e)
+            state.error, state.sign_in_ended = str(e), isinstance(e, SignInEnded)
             return
         with Session(app.state.engine) as db:
             db.execute(delete(CalendarEvent))
             db.add_all(events)
             db.commit()
-        state.synced_at, state.error = utcnow(), None
+        state.synced_at, state.error, state.sign_in_ended = utcnow(), None, False

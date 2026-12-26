@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { api, message } from './api'
 import { addDays, formatDate, formatDue, formatTime, isoDate, weekday } from './dates'
 import { Goals } from './Goals'
-import { eventsOn, startOn, type CalendarEvent } from './GoogleCalendar'
+import { eventsOn, startOn, type CalendarEvent, type GoogleStatus } from './GoogleCalendar'
 import { COLORS, Confetti, Ring, type Habit } from './Habits'
 import { AREAS, type Area } from './areas'
 import { Icon } from './Icon'
@@ -75,6 +75,7 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
   const [habits, setHabits] = useState<Habit[]>()
   const [deadlines, setDeadlines] = useState<Deadline[]>([])
   const [events, setEvents] = useState<CalendarEvent[]>([])
+  const [googleEnded, setGoogleEnded] = useState(false)
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
   const [celebrations, setCelebrations] = useState(0)
@@ -96,12 +97,14 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
       api<Habit[]>('GET', '/habits'),
       api<Deadline[]>('GET', `/projects/deadlines?due_from=${today}&due_to=${weekEnd}`),
       api<CalendarEvent[]>('GET', `/calendar/events?due_from=${today}&due_to=${weekEnd}`),
+      api<GoogleStatus>('GET', '/calendar'),
     ]).then(
-      ([loadedTasks, loadedHabits, loadedDeadlines, loadedEvents]) => {
+      ([loadedTasks, loadedHabits, loadedDeadlines, loadedEvents, google]) => {
         if (stale) return
         setTasks(loadedTasks.filter((task) => !task.completed_at))
         setHabits(loadedHabits)
         setEvents(loadedEvents)
+        setGoogleEnded(google.sign_in_ended)
         setDeadlines(loadedDeadlines.filter((deadline) => !deadline.completed))
         setError('')
       },
@@ -272,6 +275,11 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
               ))}
               {agenda.length > 5 && <span className={`mt-1.5 block ${quietText}`}>{agenda.length - 5} more</span>}
               {tasks && projects && agenda.length === 0 && <span className={quietText}>Nothing on today</span>}
+              {googleEnded && (
+                <span className="mt-2 block font-medium text-amber-800 dark:text-amber-400">
+                  Sign in to Google again to update your events
+                </span>
+              )}
             </span>
           </AreaCard>
         </div>
