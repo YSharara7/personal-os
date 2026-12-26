@@ -98,7 +98,9 @@ export function App() {
 
   if (page === 'home') {
     return (
-      <main className={`flex h-screen overflow-y-auto p-6 text-neutral-900 lg:p-10 dark:text-neutral-100 ${canvas}`}>
+      <main
+        className={`flex h-screen overflow-y-auto p-6 text-neutral-900 lg:px-10 lg:py-8 dark:text-neutral-100 ${canvas}`}
+      >
         <Home
           userName={userName}
           projects={projects}

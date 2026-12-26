@@ -201,7 +201,7 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
           'M50 8 Q30 6 17 28',
           'M50 8 Q70 6 83 26',
           'M50 8 V70',
-          'M17 28 V95',
+          'M17 28 V80',
           'M83 26 V85',
           'M17 70 Q34 84 50 75',
           'M83 62 Q66 84 50 75',
@@ -220,7 +220,7 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
       </svg>
 
       <div className="relative grid gap-6 lg:grid-cols-3 lg:gap-12">
-        <div className="flex flex-col gap-6 lg:gap-8">
+        <div className="flex flex-col gap-6">
           <AreaCard area="tasks" onOpen={onOpen}>
             <span className="flex flex-wrap items-baseline gap-x-3">
               <span className="text-lg font-semibold">{tasks ? `${dueToday.length} due today` : '…'}</span>
@@ -383,7 +383,7 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
           </AreaCard>
         </div>
 
-        <div className="flex flex-col gap-6 lg:gap-8">
+        <div className="flex flex-col gap-6">
           <AreaCard
             area="habits"
             onOpen={onOpen}

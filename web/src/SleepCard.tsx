@@ -24,8 +24,7 @@ type Sleep = {
   energy: Energy | null
 }
 
-const duration = (minutes: number) =>
-  minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`
+const duration = (minutes: number) => (minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`)
 const clock = (at: string) => new Date(at).toLocaleTimeString(undefined, { timeStyle: 'short' })
 const hour = (at: string) => new Date(at).toLocaleTimeString(undefined, { hour: 'numeric' })
 
@@ -39,7 +38,7 @@ function Stages({ night }: { night: Night }) {
   ] as const
   return (
     <>
-      <div aria-hidden className="mt-3 flex h-2 gap-0.5 overflow-hidden rounded-full">
+      <div aria-hidden className="mt-2 flex h-2 gap-0.5 overflow-hidden rounded-full">
         {stages.map(([name, minutes, color]) => (
           <span key={name} style={{ flexGrow: minutes }} className={color} />
         ))}
@@ -67,18 +66,21 @@ function EnergyDay({ energy: { score, points } }: { energy: Energy }) {
   const highest = points.find((point) => point.level === score)
   const line = points.map((point) => `${x(new Date(point.at).getTime())},${y(point.level)}`).join(' ')
   return (
-    <div className="mt-3 border-t border-neutral-200 pt-3 dark:border-neutral-700">
+    <div className="mt-3">
       <p
         className="flex items-baseline gap-2"
         title="Estimated from your sleep alone. It is not Fitbit's readiness score"
       >
         <span className="font-semibold">Energy {score}</span>
-        <span className={`text-xs ${quietText}`}>estimate{highest && `, highest around ${hour(highest.at)}`}</span>
+        <span className={`text-xs ${quietText}`}>
+          estimate until {hour(points.at(-1)!.at)}
+          {highest && `, highest around ${hour(highest.at)}`}
+        </span>
       </p>
       <div
         role="img"
         aria-label={`Estimated energy today${current && now <= end ? `, now ${current.level} of 100` : ''}`}
-        className="relative mt-2 h-10"
+        className="relative mt-1.5 h-8"
       >
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="size-full overflow-visible">
           <polygon points={`0,100 ${line} 100,100`} className="fill-indigo-100 dark:fill-indigo-950" />
@@ -98,10 +100,6 @@ function EnergyDay({ energy: { score, points } }: { energy: Energy }) {
           />
         )}
       </div>
-      <p aria-hidden className={`mt-1 flex justify-between text-xs ${quietText}`}>
-        <span>{hour(points[0]!.at)}</span>
-        <span>{hour(points.at(-1)!.at)}</span>
-      </p>
     </div>
   )
 }
@@ -155,18 +153,16 @@ export function SleepCard({ onOpenCalendar }: { onOpenCalendar: () => void }) {
         <h2 id="sleep-title" className="flex-1 text-base font-semibold">
           Sleep
         </h2>
-        {sleep?.week_average != null && (
-          <span className={`text-xs ${quietText}`}>Week average {duration(sleep.week_average)}</span>
-        )}
+        {night && <p className="text-lg font-semibold">{duration(night.minutes_asleep)}</p>}
       </div>
       <div className="mt-3">
         {night ? (
           <>
-            <p className="flex flex-wrap items-baseline gap-x-3">
-              <span className="text-lg font-semibold">{duration(night.minutes_asleep)}</span>
-              <span className={quietText}>
+            <p className={`flex justify-between gap-3 text-xs ${quietText}`}>
+              <span>
                 {clock(night.started_at)} – {clock(night.ended_at)}
               </span>
+              {sleep.week_average !== null && <span>Week average {duration(sleep.week_average)}</span>}
             </p>
             <Stages night={night} />
             {sleep.energy && <EnergyDay energy={sleep.energy} />}
