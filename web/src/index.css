@@ -26,6 +26,28 @@
     opacity: 0;
   }
 }
+/* When the app opens, the greeting and goals show alone in the middle. Then they move up and the map appears. */
+.intro header {
+  animation: intro 1.6s cubic-bezier(0.3, 0, 0.1, 1) backwards;
+}
+.intro .zoom,
+.intro > svg {
+  animation: rise 0.45s 1.2s ease-out backwards;
+}
+.intro .zoom + .zoom {
+  animation-delay: 1.35s;
+}
+@keyframes intro {
+  from {
+    opacity: 0;
+    transform: translateY(24vh) scale(1.1);
+  }
+  25%,
+  65% {
+    opacity: 1;
+    transform: translateY(20vh) scale(1.1);
+  }
+}
 @keyframes sweep {
   from {
     clip-path: inset(0 100% 0 0);

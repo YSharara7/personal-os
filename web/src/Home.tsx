@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { api, message } from './api'
 import { addDays, formatDate, formatDue, formatTime, isoDate, weekday } from './dates'
+import { Goals } from './Goals'
 import { COLORS, Confetti, Ring, type Habit } from './Habits'
 import { AREAS, type Area } from './areas'
 import { Icon } from './Icon'
@@ -54,6 +55,9 @@ const greeting = (hour: number) =>
   hour >= 5 && hour < 12 ? 'Good morning' : hour >= 12 && hour < 18 ? 'Good afternoon' : 'Good evening'
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`
 
+/** The opening animation plays once each time the app starts. */
+let introPlayed = false
+
 type Props = {
   /** Empty until it is loaded. */
   userName: string
@@ -72,6 +76,10 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
   const [celebrations, setCelebrations] = useState(0)
+  const [intro] = useState(!introPlayed)
+  useEffect(() => {
+    introPlayed = true
+  }, [])
 
   const now = new Date()
   const today = isoDate(now)
@@ -156,7 +164,7 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
   }
 
   return (
-    <div className="relative m-auto w-full max-w-6xl">
+    <div className={`relative m-auto w-full max-w-6xl ${intro ? 'intro' : ''}`}>
       {/* The paths between the places. They are only visible in the gaps. */}
       <svg
         aria-hidden
@@ -167,9 +175,9 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
         {[
           'M50 8 Q30 6 17 30',
           'M50 8 Q70 6 83 26',
-          'M50 8 V80',
+          'M50 8 V70',
           'M17 30 V70',
-          'M83 26 V62',
+          'M83 26 V85',
           'M17 70 Q34 84 50 75',
           'M83 62 Q66 84 50 75',
         ].map((path) => (
@@ -268,6 +276,9 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
               <blockquote className="italic">“{quote}”</blockquote>
               <figcaption className="text-xs">{author}</figcaption>
             </figure>
+            <div className="mt-4">
+              <Goals />
+            </div>
           </header>
           {problem && (
             <p role="alert" className={`text-center ${errorText}`}>
@@ -303,28 +314,6 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
             ))}
             {building.length > 3 && <span className={quietText}>{building.length - 3} more</span>}
             {projects && building.length === 0 && <span className={quietText}>What do you want to build?</span>}
-          </AreaCard>
-
-          <AreaCard area="classes" onOpen={onOpen}>
-            {classes.slice(0, 5).map((course) => (
-              <span key={course.id} className="mb-3 block last:mb-0">
-                <span className="flex items-baseline gap-2">
-                  <span aria-hidden>{course.icon}</span>
-                  <span className="min-w-0 flex-1 truncate font-medium">{course.name}</span>
-                  {course.open_tasks > 0 && (
-                    <span className={`shrink-0 text-xs ${quietText}`}>{course.open_tasks} to do</span>
-                  )}
-                </span>
-                {course.next_milestone && (
-                  <span className={`block truncate text-xs ${quietText}`}>
-                    Next: {course.next_milestone.title}
-                    {course.next_milestone.due_on && `, ${formatDate(course.next_milestone.due_on)}`}
-                  </span>
-                )}
-              </span>
-            ))}
-            {classes.length > 5 && <span className={quietText}>{classes.length - 5} more</span>}
-            {projects && classes.length === 0 && <span className={quietText}>What are you taking?</span>}
           </AreaCard>
         </div>
 
@@ -389,6 +378,28 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
                     : 'All done for today. Nice work!'}
               </span>
             )}
+          </AreaCard>
+
+          <AreaCard area="classes" onOpen={onOpen}>
+            {classes.slice(0, 5).map((course) => (
+              <span key={course.id} className="mb-3 block last:mb-0">
+                <span className="flex items-baseline gap-2">
+                  <span aria-hidden>{course.icon}</span>
+                  <span className="min-w-0 flex-1 truncate font-medium">{course.name}</span>
+                  {course.open_tasks > 0 && (
+                    <span className={`shrink-0 text-xs ${quietText}`}>{course.open_tasks} to do</span>
+                  )}
+                </span>
+                {course.next_milestone && (
+                  <span className={`block truncate text-xs ${quietText}`}>
+                    Next: {course.next_milestone.title}
+                    {course.next_milestone.due_on && `, ${formatDate(course.next_milestone.due_on)}`}
+                  </span>
+                )}
+              </span>
+            ))}
+            {classes.length > 5 && <span className={quietText}>{classes.length - 5} more</span>}
+            {projects && classes.length === 0 && <span className={quietText}>What are you taking?</span>}
           </AreaCard>
 
           <AreaCard area="backups" onOpen={onOpen}>

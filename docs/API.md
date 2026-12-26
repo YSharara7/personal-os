@@ -45,6 +45,10 @@ REST under `/api/v1`. While the app runs, `/docs` on its address shows the full 
 | `DELETE /habits/{id}` | Delete with its history |
 | `PUT /habits/{id}/logs/{date}` | Mark a day as done. Not possible for a day to come |
 | `DELETE /habits/{id}/logs/{date}` | Mark a day as not done |
+| `GET /goals` | All goals: open ones first, then by date |
+| `POST /goals` | Create: `title`, optional `due_on` |
+| `PATCH /goals/{id}` | Change `title`, `due_on` or `completed` |
+| `DELETE /goals/{id}` | Delete |
 | `GET /user` | `name` of the Windows account, for the greeting |
 | `GET /backups` | Backup status and the saved backups, newest first |
 | `POST /backups` | Back up now |

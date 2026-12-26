@@ -68,9 +68,13 @@ A log entry has `project_id`, `happened_on` and `text`. A photo has `log_entry_i
 
 A habit has `name`, `color`, `on_home` (whether the home page shows it, at most 6) and `days`, a JSON list of the weekdays it is planned for (0 is Monday). `habit_logs` has one row per habit and day done (`habit_id`, `done_on`), deleted with the habit. Streaks are calculated, not stored.
 
+### goals
+
+`title`, `due_on` (nullable) and `completed_at`.
+
 ## Planned tables
 
 - **MVP:** `settings`
-- **Then:** `goals`, `calendar_events`, `attachments`, `links`
+- **Then:** `calendar_events`, `attachments`, `links`
 - **Health:** `metrics`, `measurements`, `sleep_sessions`, `exercises`, `workouts`, `workout_sets`
 - **Finance:** `accounts`, `transactions`, `categories`, `budgets`, `subscriptions`

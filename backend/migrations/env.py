@@ -1,6 +1,7 @@
 from alembic import context
 
-import app.modules.habits.models  # noqa: F401  (registers the tables)
+import app.modules.goals.models  # noqa: F401  (registers the tables)
+import app.modules.habits.models  # noqa: F401
 import app.modules.projects.models  # noqa: F401
 import app.modules.tasks.models  # noqa: F401
 from app.core.db import Base, make_engine
