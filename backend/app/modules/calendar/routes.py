@@ -1,0 +1,50 @@
+from datetime import date
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Request
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.db import get_session
+from app.modules.calendar import service
+from app.modules.calendar.models import CalendarEvent
+from app.modules.calendar.schemas import CalendarStatus, EventOut, GoogleClient
+
+router = APIRouter(prefix="/calendar", tags=["calendar"])
+
+
+@router.get("", response_model=CalendarStatus)
+def get_status(request: Request):
+    state: service.State = request.app.state.calendar
+    return CalendarStatus(
+        connected=service.stored() is not None,
+        connecting=state.attempt is not None,
+        synced_at=state.synced_at,
+        error=state.error,
+    )
+
+
+@router.post("/connect", response_model=CalendarStatus, status_code=202)
+def connect(body: GoogleClient, request: Request):
+    """Opens Google's sign-in page in the browser. The status tells when it is done."""
+    service.connect(request.app, body.model_dump())
+    return get_status(request)
+
+
+@router.post("/sync", response_model=CalendarStatus)
+def sync(request: Request):
+    service.sync(request.app)
+    return get_status(request)
+
+
+@router.delete("/connection", status_code=204)
+def disconnect(request: Request):
+    """Also ends a sign-in that is being waited for, and deletes the copied events."""
+    service.disconnect(request.app)
+
+
+@router.get("/events", response_model=list[EventOut])
+def list_events(due_from: date, due_to: date, db: Annotated[Session, Depends(get_session)]):
+    """Events on any day in the range. Those that last whole days come first."""
+    query = select(CalendarEvent).where(CalendarEvent.starts_on <= due_to, CalendarEvent.ends_on >= due_from)
+    return db.scalars(query.order_by(CalendarEvent.starts_on, CalendarEvent.starts_at, CalendarEvent.title)).all()

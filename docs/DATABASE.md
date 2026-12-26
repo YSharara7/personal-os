@@ -72,9 +72,13 @@ A habit has `name`, `color`, `on_home` (whether the home page shows it, at most 
 
 `title`, `due_on` (nullable) and `completed_at`.
 
+### calendar_events
+
+A copy of the main Google calendar, from 90 days back to 400 days ahead: `title`, `location`, `link`, `starts_on`, `ends_on` (the last day), and `starts_at` and `ends_at`, which are null for whole days. Local time. Every sync replaces all rows.
+
 ## Planned tables
 
 - **MVP:** `settings`
-- **Then:** `calendar_events`, `attachments`, `links`
+- **Then:** `attachments`, `links`
 - **Health:** `metrics`, `measurements`, `sleep_sessions`, `exercises`, `workouts`, `workout_sets`
 - **Finance:** `accounts`, `transactions`, `categories`, `budgets`, `subscriptions`

@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { api, message } from './api'
 import { addDays, formatDate, formatDue, formatTime, isoDate, weekday } from './dates'
 import { Goals } from './Goals'
+import { eventsOn, startOn, type CalendarEvent } from './GoogleCalendar'
 import { COLORS, Confetti, Ring, type Habit } from './Habits'
 import { AREAS, type Area } from './areas'
 import { Icon } from './Icon'
@@ -73,6 +74,7 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
   const [tasks, setTasks] = useState<Task[]>()
   const [habits, setHabits] = useState<Habit[]>()
   const [deadlines, setDeadlines] = useState<Deadline[]>([])
+  const [events, setEvents] = useState<CalendarEvent[]>([])
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
   const [celebrations, setCelebrations] = useState(0)
@@ -93,11 +95,13 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
       api<Task[]>('GET', `/tasks?limit=500&due_to=${weekEnd}`),
       api<Habit[]>('GET', '/habits'),
       api<Deadline[]>('GET', `/projects/deadlines?due_from=${today}&due_to=${weekEnd}`),
+      api<CalendarEvent[]>('GET', `/calendar/events?due_from=${today}&due_to=${weekEnd}`),
     ]).then(
-      ([loadedTasks, loadedHabits, loadedDeadlines]) => {
+      ([loadedTasks, loadedHabits, loadedDeadlines, loadedEvents]) => {
         if (stale) return
         setTasks(loadedTasks.filter((task) => !task.completed_at))
         setHabits(loadedHabits)
+        setEvents(loadedEvents)
         setDeadlines(loadedDeadlines.filter((deadline) => !deadline.completed))
         setError('')
       },
@@ -142,6 +146,12 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
       title: `${icon} ${name}`,
       time: starts_at,
       place: location,
+    })),
+    ...eventsOn(events, today).map((event) => ({
+      id: event.id,
+      title: event.title,
+      time: startOn(event, today),
+      place: event.location,
     })),
     ...dueToday.map(({ id, title, due_time }) => ({ id, title, time: due_time, place: '' })),
   ].sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99'))
@@ -224,6 +234,7 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
                 const due = tasks?.filter((task) => task.due_on === isoDate(date)).length ?? 0
                 const meeting = classesOn(projects ?? [], date).length
                 const ending = deadlines.filter((deadline) => deadline.due_on === isoDate(date)).length
+                const googleEvents = eventsOn(events, isoDate(date)).length
                 return (
                   <span key={isoDate(date)} className="flex flex-col items-center gap-1">
                     <span className={quietText}>{date.toLocaleDateString(undefined, { weekday: 'short' })}</span>
@@ -237,10 +248,12 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
                       {Array.from({ length: Math.min(due, 3) }, (_, index) => (
                         <span key={index} className="size-1.5 rounded-full bg-blue-600 dark:bg-blue-400" />
                       ))}
+                      {googleEvents > 0 && <span className="size-1.5 rounded-full bg-purple-600 dark:bg-purple-400" />}
                       {meeting > 0 && <span className="size-1.5 rounded-full bg-pink-600 dark:bg-pink-400" />}
                     </span>
                     {due > 0 && <span className="sr-only">{plural(due, 'task')}</span>}
                     {ending > 0 && <span className="sr-only">{plural(ending, 'deadline')}</span>}
+                    {googleEvents > 0 && <span className="sr-only">{plural(googleEvents, 'event')}</span>}
                     {meeting > 0 && <span className="sr-only">{plural(meeting, 'class', 'classes')}</span>}
                   </span>
                 )

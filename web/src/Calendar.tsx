@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { api, message } from './api'
 import { addDays, formatTime, isoDate } from './dates'
+import { eventsOn, eventText, GoogleCalendar, startOn, type CalendarEvent } from './GoogleCalendar'
 import { Icon } from './Icon'
 import { PageHeader } from './PageHeader'
 import { classesOn, meetingText, type Deadline, type ProjectSummary } from './projectTypes'
@@ -34,7 +35,7 @@ type Props = {
   onLoaded: () => void
 }
 
-/** A month of deadlines, tasks and classes, with the chosen day's list below it. */
+/** A month of deadlines, tasks, classes and Google events, with the chosen day's list below it. */
 export function Calendar({ onLoaded, ...taskProps }: Props) {
   const now = new Date()
   const today = isoDate(now)
@@ -44,6 +45,7 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
   const [direction, setDirection] = useState(0)
   const [tasks, setTasks] = useState<Task[]>([])
   const [deadlines, setDeadlines] = useState<Deadline[]>([])
+  const [events, setEvents] = useState<CalendarEvent[]>([])
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
   const dayList = useRef<HTMLElement>(null)
@@ -59,11 +61,13 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
     Promise.all([
       api<Task[]>('GET', `/tasks?limit=500&due_from=${from}&due_to=${to}`),
       api<Deadline[]>('GET', `/projects/deadlines?due_from=${from}&due_to=${to}`),
+      api<CalendarEvent[]>('GET', `/calendar/events?due_from=${from}&due_to=${to}`),
     ]).then(
-      ([loadedTasks, loadedDeadlines]) => {
+      ([loadedTasks, loadedDeadlines, loadedEvents]) => {
         if (stale) return
         setTasks(loadedTasks)
         setDeadlines(loadedDeadlines)
+        setEvents(loadedEvents)
         setError('')
       },
       (e: unknown) => !stale && setError(message(e)),
@@ -78,6 +82,8 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
     setVersion((v) => v + 1)
     onLoaded()
   }, [onLoaded])
+
+  const reload = useCallback(() => setVersion((v) => v + 1), [])
 
   function show(next: Date) {
     setDirection(Math.sign(next.getTime() - month.getTime()))
@@ -142,11 +148,13 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
             const due = tasks.filter((task) => task.due_on === day)
             const classes = classesOn(taskProps.projects, date)
             const ending = deadlines.filter((deadline) => deadline.due_on === day)
-            const total = ending.length + due.length + classes.length
+            const googleEvents = eventsOn(events, day)
+            const total = ending.length + due.length + googleEvents.length + classes.length
             const room = total > BLOCKS_PER_DAY ? BLOCKS_PER_DAY - 1 : BLOCKS_PER_DAY
             const shownDeadlines = ending.slice(0, room)
             const shownTasks = due.slice(0, room - shownDeadlines.length)
-            const shownClasses = classes.slice(0, room - shownDeadlines.length - shownTasks.length)
+            const shownEvents = googleEvents.slice(0, room - shownDeadlines.length - shownTasks.length)
+            const shownClasses = classes.slice(0, room - shownDeadlines.length - shownTasks.length - shownEvents.length)
             const open = due.filter((task) => !task.completed_at).length
             return (
               <div
@@ -159,7 +167,7 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
                 }`}
               >
                 <button
-                  aria-label={`${longDate(date)}${ending.length > 0 ? `, ${ending.length} ${ending.length === 1 ? 'deadline' : 'deadlines'}` : ''}, ${open} open ${open === 1 ? 'task' : 'tasks'}${classes.length > 0 ? `, ${classes.length} ${classes.length === 1 ? 'class' : 'classes'}` : ''}`}
+                  aria-label={`${longDate(date)}${ending.length > 0 ? `, ${ending.length} ${ending.length === 1 ? 'deadline' : 'deadlines'}` : ''}, ${open} open ${open === 1 ? 'task' : 'tasks'}${classes.length > 0 ? `, ${classes.length} ${classes.length === 1 ? 'class' : 'classes'}` : ''}${googleEvents.length > 0 ? `, ${googleEvents.length} ${googleEvents.length === 1 ? 'event' : 'events'}` : ''}`}
                   aria-pressed={day === selected}
                   aria-current={day === today ? 'date' : undefined}
                   className={`size-6 shrink-0 cursor-pointer rounded-full text-xs tabular-nums aria-[current=date]:bg-blue-600 aria-[current=date]:font-semibold aria-[current=date]:text-white ${
@@ -203,6 +211,19 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
                     {task.due_time && <span> {formatTime(task.due_time)}</span>}
                   </button>
                 ))}
+                {shownEvents.map((event) => {
+                  const start = startOn(event, day)
+                  return (
+                    <span
+                      key={event.id}
+                      title={`${event.title} ${eventText(event)}`}
+                      className={`${block} bg-purple-100 text-purple-900 dark:bg-purple-900 dark:text-purple-100`}
+                    >
+                      <span className="max-w-full truncate">{event.title}</span>
+                      {start && <span> {formatTime(start)}</span>}
+                    </span>
+                  )
+                })}
                 {shownClasses.map((course) => (
                   <span
                     key={course.id}
@@ -240,6 +261,24 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
               <span className={quietText}>{deadline.project_name}</span>
             </button>
           ))}
+        {eventsOn(events, selected).map((event) => (
+          <div key={event.id} className="flex animate-rise items-baseline gap-2 px-2 py-1.5 text-sm">
+            <Icon name="calendar" className="size-4 shrink-0 self-center text-purple-700 dark:text-purple-300" />
+            <span className="truncate font-medium">{event.title}</span>
+            <span className={`truncate ${quietText}`}>{eventText(event)}</span>
+            {event.link && (
+              <a
+                href={event.link}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Open ${event.title} in Google Calendar`}
+                className={`shrink-0 self-center ${quietText}`}
+              >
+                <Icon name="open" className="size-4" />
+              </a>
+            )}
+          </div>
+        ))}
         {classesOn(taskProps.projects, new Date(`${selected}T00:00`)).map((course) => (
           <button
             key={course.id}
@@ -260,6 +299,8 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
           onLoaded={changed}
         />
       </section>
+
+      <GoogleCalendar onSynced={reload} />
     </div>
   )
 }

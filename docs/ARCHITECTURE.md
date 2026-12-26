@@ -36,13 +36,14 @@ To add a module: create its folder, register its router in `app/main.py`, import
 - `app/modules/backups` checks every hour while the app is open and backs up if there is none from today. Each file is read back and decrypted before it counts.
 - Restoring first updates and checks the backup in a temporary copy, then saves the current data as `before-restore-<time>.db` in the data folder (not encrypted, like the live database), then replaces the live data.
 
+## Google Calendar
+
+- Google Calendar owns events; PersonalOS keeps a read-only local copy (`app/modules/calendar`), refreshed every 15 minutes while the app is open. If a sync fails, the last copy stays.
+- The user signs in with their normal browser, which returns to a temporary address on this laptop (OAuth with PKCE). The client belongs to the user's own Google project.
+
 ## Security
 
 - The server accepts connections from this laptop only, and every `/api/v1` request needs the token, which changes at each launch.
 - There is no app password. The Windows login and disk encryption protect the data file.
 - Database errors are logged without their values, so personal data stays out of the log.
-- The backup key is in Windows Credential Manager, never in a file. Planned: Google secrets go in the same place.
-
-## Planned, not built
-
-- Google Calendar owns events; PersonalOS keeps a local copy. Read-only first.
+- The backup key is in Windows Credential Manager, never in a file. So are the Google client and refresh token.

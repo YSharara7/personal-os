@@ -13,6 +13,8 @@ from fastapi.staticfiles import StaticFiles
 from app.core.db import make_engine, migrate
 from app.modules.backups.routes import router as backups_router
 from app.modules.backups.service import back_up_if_due
+from app.modules.calendar import service as calendar
+from app.modules.calendar.routes import router as calendar_router
 from app.modules.goals.routes import router as goals_router
 from app.modules.habits.routes import router as habits_router
 from app.modules.projects.build_routes import router as build_router
@@ -39,10 +41,16 @@ async def lifespan(app: FastAPI):
             await asyncio.to_thread(back_up_if_due, app)
             await asyncio.sleep(3600)
 
-    task = asyncio.create_task(back_up_daily())
+    async def sync_calendar():
+        while True:
+            await asyncio.to_thread(calendar.sync, app)
+            await asyncio.sleep(900)
+
+    tasks = [asyncio.create_task(back_up_daily()), asyncio.create_task(sync_calendar())]
     await asyncio.sleep(0)  # lets the first check start even if the app closes right away
     yield
-    task.cancel()
+    for task in tasks:
+        task.cancel()
 
 
 def create_app(token: str | None = None, web_dir: Path | None = None) -> FastAPI:
@@ -54,6 +62,7 @@ def create_app(token: str | None = None, web_dir: Path | None = None) -> FastAPI
     app.state.token = token
     app.state.engine = make_engine()
     app.state.backup_error = None
+    app.state.calendar = calendar.State()
     migrate(app.state.engine)
 
     api = APIRouter(prefix="/api/v1", dependencies=[Depends(require_token)])
@@ -64,6 +73,7 @@ def create_app(token: str | None = None, web_dir: Path | None = None) -> FastAPI
     api.include_router(build_router)
     api.include_router(habits_router)
     api.include_router(goals_router)
+    api.include_router(calendar_router)
     api.include_router(backups_router)
 
     @api.get("/user", tags=["user"])
