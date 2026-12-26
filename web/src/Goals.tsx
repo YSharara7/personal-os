@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type SubmitEvent } from 'react'
 import { api, message } from './api'
 import { addDays, formatDate, isoDate } from './dates'
+import { DeleteButton } from './DeleteButton'
 import { Confetti } from './Habits'
 import { Icon } from './Icon'
 import { animate, card, errorText, field, primaryButton, quietButton, quietText } from './ui'
@@ -23,8 +24,6 @@ type FormProps = {
 }
 
 function GoalForm({ goal, onSave, onDelete, onClose }: FormProps) {
-  const [deleting, setDeleting] = useState(false)
-
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
@@ -66,22 +65,7 @@ function GoalForm({ goal, onSave, onDelete, onClose }: FormProps) {
         <button type="button" onClick={onClose} className={quietButton}>
           Cancel
         </button>
-        {onDelete && (
-          <button
-            // A new button, so that it takes the focus.
-            key={String(deleting)}
-            type="button"
-            autoFocus={deleting}
-            onClick={(event) => {
-              if (!deleting) setDeleting(true)
-              // The second half of a double click on "Delete…" lands here, and must not delete.
-              else if (event.detail < 2) onDelete()
-            }}
-            className={`${quietButton} ml-auto text-red-700 dark:text-red-400`}
-          >
-            {deleting ? 'Delete goal' : 'Delete…'}
-          </button>
-        )}
+        {onDelete && <DeleteButton label="Delete goal" onDelete={onDelete} />}
       </div>
     </form>
   )

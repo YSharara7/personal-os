@@ -72,6 +72,14 @@ A habit has `name`, `color`, `on_home` (whether the home page shows it, at most 
 
 `title`, `due_on` (nullable) and `completed_at`.
 
+### weights and weight_goals
+
+`weights` has one row a day: `measured_on` (unique) and `pounds`. `weight_goals` has at most one row: `pounds` and `reach_by` (nullable).
+
+### workouts and workout_exercises
+
+A workout has `name`, `done_on` and `minutes` (nullable). An exercise has `workout_id` (deleted with the workout), `position`, `name`, `sets`, `reps` and `pounds` (nullable, when no weight is used).
+
 ### calendar_events
 
 A copy of the main Google calendar, from 90 days back to 400 days ahead: `title`, `location`, `link`, `starts_on`, `ends_on` (the last day), and `starts_at` and `ends_at`, which are null for whole days. Local time. Every sync replaces all rows.
@@ -80,5 +88,5 @@ A copy of the main Google calendar, from 90 days back to 400 days ahead: `title`
 
 - **MVP:** `settings`
 - **Then:** `attachments`, `links`
-- **Health:** `metrics`, `measurements`, `sleep_sessions`, `exercises`, `workouts`, `workout_sets`
+- **Health:** `metrics`, `measurements`, `sleep_sessions`
 - **Finance:** `accounts`, `transactions`, `categories`, `budgets`, `subscriptions`

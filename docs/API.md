@@ -49,6 +49,16 @@ REST under `/api/v1`. While the app runs, `/docs` on its address shows the full 
 | `POST /goals` | Create: `title`, optional `due_on` |
 | `PATCH /goals/{id}` | Change `title`, `due_on` or `completed` |
 | `DELETE /goals/{id}` | Delete |
+| `GET /weights` | Every weight, oldest first |
+| `PUT /weights/{date}` | Save the weight of a day: `pounds`. Replaces an earlier one. Not possible for a day to come |
+| `DELETE /weights/{date}` | Delete the weight of a day |
+| `GET /weight-goal` | The goal, or null |
+| `PUT /weight-goal` | Set it: `pounds`, optional `reach_by` |
+| `DELETE /weight-goal` | Delete it |
+| `GET /workouts` | Workouts with their exercises, latest first |
+| `POST /workouts` | Create: `name`, `done_on` (not a day to come), optional `minutes` and `exercises` (each with `name`, `sets`, `reps` and optional `pounds`) |
+| `PUT /workouts/{id}` | Replace a workout and its exercises |
+| `DELETE /workouts/{id}` | Delete with its exercises |
 | `GET /calendar` | Google Calendar status: `connected`, `can_send` (may also send to Google), `connecting`, `synced_at`, `error` and `sign_in_ended` (the user must sign in again) |
 | `POST /calendar/connect` | Open Google's sign-in in the browser: `client_id`, `client_secret`, or no body to sign in again with the stored client. Poll the status until `connecting` is false |
 | `POST /calendar/sync` | Copy the events now, and send what changed |

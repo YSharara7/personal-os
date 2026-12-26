@@ -23,6 +23,11 @@ export const AREAS = {
     icon: 'habits',
     color: 'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300',
   },
+  health: {
+    title: 'Health',
+    icon: 'health',
+    color: 'bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300',
+  },
   backups: {
     title: 'Backups',
     icon: 'backups',

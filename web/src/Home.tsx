@@ -5,6 +5,7 @@ import { Goals } from './Goals'
 import { eventsOn, startOn, type CalendarEvent, type GoogleStatus } from './GoogleCalendar'
 import { COLORS, Confetti, Ring, type Habit } from './Habits'
 import { AREAS, type Area } from './areas'
+import { goalText, pounds, type Weight, type WeightGoal, type Workout } from './healthData'
 import { Icon } from './Icon'
 import { AreaBadge } from './PageHeader'
 import { Progress } from './Progress'
@@ -83,6 +84,9 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
   const [deadlines, setDeadlines] = useState<Deadline[]>([])
   const [events, setEvents] = useState<CalendarEvent[]>([])
   const [googleEnded, setGoogleEnded] = useState(false)
+  const [weights, setWeights] = useState<Weight[]>()
+  const [weightGoal, setWeightGoal] = useState<WeightGoal | null>(null)
+  const [workouts, setWorkouts] = useState<Workout[]>([])
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
   const [celebrations, setCelebrations] = useState(0)
@@ -108,13 +112,28 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
       api<Deadline[]>('GET', `/projects/deadlines?due_from=${deadlinesFrom}&due_to=${deadlinesTo}`),
       api<CalendarEvent[]>('GET', `/calendar/events?due_from=${today}&due_to=${weekEnd}`),
       api<GoogleStatus>('GET', '/calendar'),
+      api<Weight[]>('GET', '/weights'),
+      api<WeightGoal | null>('GET', '/weight-goal'),
+      api<Workout[]>('GET', '/workouts?limit=50'),
     ]).then(
-      ([loadedTasks, loadedHabits, loadedDeadlines, loadedEvents, google]) => {
+      ([
+        loadedTasks,
+        loadedHabits,
+        loadedDeadlines,
+        loadedEvents,
+        google,
+        loadedWeights,
+        loadedWeightGoal,
+        loadedWorkouts,
+      ]) => {
         if (stale) return
         setTasks(loadedTasks.filter((task) => !task.completed_at))
         setHabits(loadedHabits)
         setEvents(loadedEvents)
         setGoogleEnded(google.sign_in_ended)
+        setWeights(loadedWeights)
+        setWeightGoal(loadedWeightGoal)
+        setWorkouts(loadedWorkouts)
         setDeadlines(loadedDeadlines.filter((deadline) => !deadline.completed))
         setError('')
       },
@@ -169,6 +188,9 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
     ...dueToday.map(({ id, title, due_time }) => ({ id, title, time: due_time, place: '' })),
   ].sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99'))
   const reminders = remindersOn(today, deadlines, tasks ?? [], projects ?? [])
+  const weight = weights?.at(-1)
+  const weekStart = isoDate(addDays(now, -6))
+  const recentWorkouts = workouts.filter((workout) => workout.done_on >= weekStart).length
   const [quote, author] = quoteOf(now)
   const problem = error || projectsError
 
@@ -197,10 +219,10 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
         className="absolute inset-0 hidden size-full text-neutral-300 lg:block dark:text-neutral-700"
       >
         {[
-          'M50 8 Q30 6 17 30',
+          'M50 8 Q30 6 17 28',
           'M50 8 Q70 6 83 26',
           'M50 8 V70',
-          'M17 30 V70',
+          'M17 28 V95',
           'M83 26 V85',
           'M17 70 Q34 84 50 75',
           'M83 62 Q66 84 50 75',
@@ -219,7 +241,7 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
       </svg>
 
       <div className="relative grid gap-6 lg:grid-cols-3 lg:gap-12">
-        <div className="flex flex-col gap-6 lg:gap-10 lg:pt-16">
+        <div className="flex flex-col gap-6 lg:gap-8">
           <AreaCard area="tasks" onOpen={onOpen}>
             <span className="flex flex-wrap items-baseline gap-x-3">
               <span className="text-lg font-semibold">{tasks ? `${dueToday.length} due today` : '…'}</span>
@@ -275,7 +297,7 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
             </span>
             <span className="mt-3 block border-t border-neutral-200 pt-3 dark:border-neutral-700">
               <span className="block font-medium">Today</span>
-              {agenda.slice(0, 5).map(({ id, title, time, place }) => (
+              {agenda.slice(0, 4).map(({ id, title, time, place }) => (
                 <span key={id} className="mt-1.5 flex items-baseline gap-2">
                   <span className={`w-16 shrink-0 text-xs tabular-nums ${quietText}`}>
                     {time ? formatTime(time) : 'Any time'}
@@ -284,7 +306,7 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
                   {place && <span className={`max-w-24 truncate text-xs ${quietText}`}>{place}</span>}
                 </span>
               ))}
-              {agenda.length > 5 && <span className={`mt-1.5 block ${quietText}`}>{agenda.length - 5} more</span>}
+              {agenda.length > 4 && <span className={`mt-1.5 block ${quietText}`}>{agenda.length - 4} more</span>}
               {tasks && projects && agenda.length === 0 && <span className={quietText}>Nothing on today</span>}
               {googleEnded && (
                 <span className="mt-2 block font-medium text-amber-800 dark:text-amber-400">
@@ -292,6 +314,21 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
                 </span>
               )}
             </span>
+          </AreaCard>
+
+          <AreaCard area="health" onOpen={onOpen}>
+            {weight && (
+              <span className="flex flex-wrap items-baseline gap-x-3">
+                <span className="text-lg font-semibold">{pounds(weight.pounds)}</span>
+                {weights && weightGoal && <span className={quietText}>{goalText(weights, weightGoal)}</span>}
+              </span>
+            )}
+            {weights && (weight || workouts.length > 0) && (
+              <span className={`block ${quietText}`}>{plural(recentWorkouts, 'workout')} in the last 7 days</span>
+            )}
+            {weights && !weight && workouts.length === 0 && (
+              <span className={quietText}>Log your weight and workouts</span>
+            )}
           </AreaCard>
         </div>
 
