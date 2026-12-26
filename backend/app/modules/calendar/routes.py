@@ -16,8 +16,10 @@ router = APIRouter(prefix="/calendar", tags=["calendar"])
 @router.get("", response_model=CalendarStatus)
 def get_status(request: Request):
     state: service.State = request.app.state.calendar
+    credentials = service.stored()
     return CalendarStatus(
-        connected=service.stored() is not None,
+        connected=credentials is not None,
+        can_send=bool(credentials and credentials.get("can_send")),
         connecting=state.attempt is not None,
         synced_at=state.synced_at,
         error=state.error,
@@ -45,7 +47,7 @@ def sync(request: Request):
 
 @router.delete("/connection", status_code=204)
 def disconnect(request: Request):
-    """Also ends a sign-in that is being waited for, and deletes the copied events."""
+    """Also ends a sign-in that is being waited for, and deletes the copied events here and the calendar in Google."""
     service.disconnect(request.app)
 
 

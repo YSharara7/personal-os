@@ -18,6 +18,8 @@ class GoogleClient(BaseModel):
 
 class CalendarStatus(BaseModel):
     connected: bool
+    # Whether PersonalOS may also send to Google.
+    can_send: bool
     # Waiting for the user to sign in with the browser.
     connecting: bool
     synced_at: datetime | None

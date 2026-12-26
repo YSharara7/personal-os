@@ -49,10 +49,10 @@ REST under `/api/v1`. While the app runs, `/docs` on its address shows the full 
 | `POST /goals` | Create: `title`, optional `due_on` |
 | `PATCH /goals/{id}` | Change `title`, `due_on` or `completed` |
 | `DELETE /goals/{id}` | Delete |
-| `GET /calendar` | Google Calendar status: `connected`, `connecting`, `synced_at`, `error` and `sign_in_ended` (the user must sign in again) |
+| `GET /calendar` | Google Calendar status: `connected`, `can_send` (may also send to Google), `connecting`, `synced_at`, `error` and `sign_in_ended` (the user must sign in again) |
 | `POST /calendar/connect` | Open Google's sign-in in the browser: `client_id`, `client_secret`, or no body to sign in again with the stored client. Poll the status until `connecting` is false |
-| `POST /calendar/sync` | Copy the events now |
-| `DELETE /calendar/connection` | Disconnect and delete the copied events. Also cancels a sign-in |
+| `POST /calendar/sync` | Copy the events now, and send what changed |
+| `DELETE /calendar/connection` | Disconnect, and delete the copied events and the PersonalOS calendar in Google. Also cancels a sign-in |
 | `GET /calendar/events` | Events on any day from `due_from` to `due_to` |
 | `GET /user` | `name` of the Windows account, for the greeting |
 | `GET /backups` | Backup status and the saved backups, newest first |

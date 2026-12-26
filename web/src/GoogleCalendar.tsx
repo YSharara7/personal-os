@@ -17,6 +17,7 @@ export type CalendarEvent = {
 
 export type GoogleStatus = {
   connected: boolean
+  can_send: boolean
   connecting: boolean
   synced_at: string | null
   error: string | null
@@ -109,7 +110,7 @@ export function GoogleCalendar({ onSynced }: { onSynced: () => void }) {
               ? syncedAt
                 ? `Updated at ${new Date(syncedAt).toLocaleTimeString(undefined, { timeStyle: 'short' })}`
                 : 'Connected'
-              : status && 'Shows your events here. PersonalOS can only read them.'}
+              : status && 'Shows your Google events here, and your tasks, classes and deadlines there.'}
         </p>
         {status?.sign_in_ended && !status.connecting && (
           <button
@@ -140,6 +141,22 @@ export function GoogleCalendar({ onSynced }: { onSynced: () => void }) {
           </button>
         )}
       </div>
+
+      {status?.connected && !status.can_send && !status.sign_in_ended && !status.connecting && (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <p className={`min-w-60 flex-1 ${quietText}`}>
+            PersonalOS can also put your dated tasks, classes and deadlines in Google, in a calendar of its own. It
+            can't change your other calendars. Sign in once more to allow it.
+          </p>
+          <button
+            disabled={busy}
+            onClick={() => void run(() => api<GoogleStatus>('POST', '/calendar/connect'))}
+            className={primaryButton}
+          >
+            Send to Google too
+          </button>
+        </div>
+      )}
 
       {problem && (
         <p role="alert" className={`mt-2 ${errorText}`}>

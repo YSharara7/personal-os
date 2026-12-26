@@ -34,6 +34,12 @@ def require_token(
         raise HTTPException(401, "Missing or wrong token")
 
 
+async def notice_change(request: Request) -> None:
+    """What the calendar shows may have changed, so Google's copy is updated soon."""
+    if request.method != "GET":
+        request.app.state.calendar_changed.set()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     async def back_up_daily():
@@ -42,9 +48,15 @@ async def lifespan(app: FastAPI):
             await asyncio.sleep(3600)
 
     async def sync_calendar():
+        changed: asyncio.Event = app.state.calendar_changed
         while True:
+            changed.clear()
             await asyncio.to_thread(calendar.sync, app)
-            await asyncio.sleep(900)
+            try:
+                await asyncio.wait_for(changed.wait(), 900)
+                await asyncio.sleep(3)  # several quick changes are sent together
+            except TimeoutError:
+                pass
 
     tasks = [asyncio.create_task(back_up_daily()), asyncio.create_task(sync_calendar())]
     await asyncio.sleep(0)  # lets the first check start even if the app closes right away
@@ -63,13 +75,15 @@ def create_app(token: str | None = None, web_dir: Path | None = None) -> FastAPI
     app.state.engine = make_engine()
     app.state.backup_error = None
     app.state.calendar = calendar.State()
+    app.state.calendar_changed = asyncio.Event()
     migrate(app.state.engine)
 
     api = APIRouter(prefix="/api/v1", dependencies=[Depends(require_token)])
-    api.include_router(tasks_router)
+    on_calendar = [Depends(notice_change)]
+    api.include_router(tasks_router, dependencies=on_calendar)
     api.include_router(tags_router)
-    api.include_router(projects_router)
-    api.include_router(milestones_router)
+    api.include_router(projects_router, dependencies=on_calendar)
+    api.include_router(milestones_router, dependencies=on_calendar)
     api.include_router(build_router)
     api.include_router(habits_router)
     api.include_router(goals_router)

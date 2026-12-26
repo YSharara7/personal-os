@@ -1,4 +1,7 @@
-"""Copies events from Google Calendar. Read-only: the permission asked for can't change anything."""
+"""Copies events from Google Calendar, and keeps a calendar of its own there with what PersonalOS has.
+
+The permissions asked for can read all events, but only change calendars that PersonalOS made.
+"""
 
 import base64
 import hashlib
@@ -22,9 +25,11 @@ from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.core.db import data_dir, utcnow
+from app.modules.calendar import outgoing
 from app.modules.calendar.models import CalendarEvent
 
 SCOPE = "https://www.googleapis.com/auth/calendar.events.readonly"
+SEND_SCOPE = "https://www.googleapis.com/auth/calendar.app.created"
 SIGN_IN_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
@@ -43,6 +48,10 @@ class CalendarError(Exception):
     """The message is shown to the user."""
 
 
+class NotFound(CalendarError):
+    pass
+
+
 class SignInEnded(CalendarError):
     """Google ends it after 7 days while the user's Google project is in testing."""
 
@@ -58,23 +67,35 @@ class State:
     attempt: object | None = None
 
 
-def stored() -> dict[str, str] | None:
-    """The client's id and secret and the refresh token, or None when not connected."""
+def stored() -> dict | None:
+    """None when not connected. Otherwise the client's id and secret, the refresh token, whether PersonalOS may
+    send (can_send) and the id of the calendar it made (calendar_id)."""
     text = vault.get_password(CREDENTIAL, str(data_dir()))
     return json.loads(text) if text else None
 
 
-def request(url: str, form: dict[str, str] | None = None, token: str | None = None) -> dict:
+def request(
+    url: str,
+    form: dict[str, str] | None = None,
+    token: str | None = None,
+    body: dict | None = None,
+    method: str | None = None,
+) -> dict:
     headers = {"Authorization": f"Bearer {token}"} if token else {}
     data = urlencode(form).encode() if form is not None else None
+    if body is not None:
+        data = json.dumps(body).encode()
+        headers["Content-Type"] = "application/json"
     try:
-        with urlopen(Request(url, data, headers), timeout=10) as response:
+        with urlopen(Request(url, data, headers, method=method), timeout=10) as response:
             return json.loads(response.read() or b"{}")
     except HTTPError as e:
-        body = e.read().decode(errors="replace")
-        if "invalid_grant" in body:
+        answer = e.read().decode(errors="replace")
+        if e.code in (404, 410):
+            raise NotFound("Google can't find that calendar or event") from None
+        if "invalid_grant" in answer:
             raise SignInEnded("The Google sign-in has ended") from None
-        raise CalendarError(explain(e.code, body)) from None
+        raise CalendarError(explain(e.code, answer)) from None
     except (OSError, HTTPException, ValueError):
         raise CalendarError("Could not reach Google. PersonalOS tries again every 15 minutes") from None
 
@@ -87,8 +108,8 @@ def explain(code: int, body: str) -> str:
     return f"Google refused the request ({code})"
 
 
-def sign_in(client: dict[str, str], still_wanted) -> str | None:
-    """Opens the browser and waits for the answer. Returns the refresh token, or None if no longer wanted."""
+def sign_in(client: dict, still_wanted) -> dict | None:
+    """Opens the browser and waits for the answer. Returns what to store, or None if no longer wanted."""
     verifier, state = secrets.token_urlsafe(64), secrets.token_urlsafe(32)
     answer: dict[str, str] = {}
 
@@ -119,7 +140,7 @@ def sign_in(client: dict[str, str], still_wanted) -> str | None:
             "client_id": client["client_id"],
             "redirect_uri": redirect,
             "response_type": "code",
-            "scope": SCOPE,
+            "scope": f"{SCOPE} {SEND_SCOPE}",
             "state": state,
             "code_challenge": challenge,
             "code_challenge_method": "S256",
@@ -147,12 +168,22 @@ def sign_in(client: dict[str, str], still_wanted) -> str | None:
         "redirect_uri": redirect,
     }
     tokens = request(TOKEN_URL, form)
-    if SCOPE not in tokens.get("scope", "").split() or "refresh_token" not in tokens:
+    allowed = tokens.get("scope", "").split()
+    if SCOPE not in allowed or "refresh_token" not in tokens:
         raise CalendarError("PersonalOS wasn't allowed to see your events. Connect again and allow it")
-    return tokens["refresh_token"]
+    return {
+        "client_id": client["client_id"],
+        "client_secret": client["client_secret"],
+        "refresh_token": tokens["refresh_token"],
+        "can_send": SEND_SCOPE in allowed,
+    }
 
 
-def connect(app: FastAPI, client: dict[str, str]) -> None:
+def store(credentials: dict) -> None:
+    vault.set_password(CREDENTIAL, str(data_dir()), json.dumps(credentials))
+
+
+def connect(app: FastAPI, client: dict) -> None:
     """Runs in its own thread, because the user may take minutes."""
     state: State = app.state.calendar
     attempt = state.attempt = object()
@@ -160,11 +191,12 @@ def connect(app: FastAPI, client: dict[str, str]) -> None:
 
     def run():
         try:
-            refresh_token = sign_in(client, lambda: state.attempt is attempt)
+            credentials = sign_in(client, lambda: state.attempt is attempt)
             with lock:
-                if refresh_token is None or state.attempt is not attempt:
+                if credentials is None or state.attempt is not attempt:
                     return
-                vault.set_password(CREDENTIAL, str(data_dir()), json.dumps({**client, "refresh_token": refresh_token}))
+                # The calendar made earlier is used again.
+                store({**credentials, "calendar_id": (stored() or {}).get("calendar_id")})
             sync(app)
         except CalendarError as e:
             if state.attempt is attempt:
@@ -186,11 +218,20 @@ def disconnect(app: FastAPI) -> None:
             db.execute(delete(CalendarEvent))
             db.commit()
         app.state.calendar = State()
-    if credentials:
+    if credentials is None:
+        return
+    if credentials.get("calendar_id"):
         try:
-            request(REVOKE_URL, {"token": credentials["refresh_token"]})
+            token = access_token(credentials)
+            request(outgoing.calendar_url(credentials["calendar_id"]), token=token, method="DELETE")
+        except NotFound:
+            pass  # the user already deleted it
         except CalendarError:
-            pass  # PersonalOS has forgotten the sign-in, which is what counts
+            app.state.calendar.error = "Disconnected, but the PersonalOS calendar is still in Google. You can delete it there"
+    try:
+        request(REVOKE_URL, {"token": credentials["refresh_token"]})
+    except CalendarError:
+        pass  # PersonalOS has forgotten the sign-in, which is what counts
 
 
 def to_event(item: dict) -> CalendarEvent | None:
@@ -222,8 +263,12 @@ def to_event(item: dict) -> CalendarEvent | None:
     )
 
 
-def fetch(credentials: dict[str, str]) -> list[CalendarEvent]:
-    token = request(TOKEN_URL, {**credentials, "grant_type": "refresh_token"})["access_token"]
+def access_token(credentials: dict) -> str:
+    form = {key: credentials[key] for key in ("client_id", "client_secret", "refresh_token")}
+    return request(TOKEN_URL, {**form, "grant_type": "refresh_token"})["access_token"]
+
+
+def fetch(token: str) -> list[CalendarEvent]:
     now = utcnow()
     query = {
         "singleEvents": "true",  # repeating events come as one event per date
@@ -243,6 +288,20 @@ def fetch(credentials: dict[str, str]) -> list[CalendarEvent]:
         query["pageToken"] = page["nextPageToken"]
 
 
+def send(app: FastAPI, credentials: dict, token: str) -> None:
+    with Session(app.state.engine) as db:
+        wanted = outgoing.wanted_events(db, outgoing.local_zone())
+    if credentials.get("calendar_id"):
+        try:
+            outgoing.update_calendar(request, token, credentials["calendar_id"], wanted)
+            return
+        except NotFound:
+            pass  # the user deleted the calendar, or signed in with another account
+    credentials["calendar_id"] = outgoing.create_calendar(request, token)
+    store(credentials)
+    outgoing.update_calendar(request, token, credentials["calendar_id"], wanted)
+
+
 def sync(app: FastAPI) -> None:
     """Does nothing when not connected. A failure is reported in the status, and the last copy stays."""
     with lock:
@@ -251,12 +310,15 @@ def sync(app: FastAPI) -> None:
         if credentials is None:
             return
         try:
-            events = fetch(credentials)
+            token = access_token(credentials)
+            events = fetch(token)
+            with Session(app.state.engine) as db:
+                db.execute(delete(CalendarEvent))
+                db.add_all(events)
+                db.commit()
+            if credentials.get("can_send"):
+                send(app, credentials, token)
         except CalendarError as e:
             state.error, state.sign_in_ended = str(e), isinstance(e, SignInEnded)
             return
-        with Session(app.state.engine) as db:
-            db.execute(delete(CalendarEvent))
-            db.add_all(events)
-            db.commit()
         state.synced_at, state.error, state.sign_in_ended = utcnow(), None, False

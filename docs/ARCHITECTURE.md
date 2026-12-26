@@ -38,7 +38,8 @@ To add a module: create its folder, register its router in `app/main.py`, import
 
 ## Google Calendar
 
-- Google Calendar owns events; PersonalOS keeps a read-only local copy (`app/modules/calendar`), refreshed every 15 minutes while the app is open. If a sync fails, the last copy stays.
+- Google Calendar owns events; PersonalOS keeps a local copy of the main calendar (`app/modules/calendar`), refreshed every 15 minutes while the app is open. If a sync fails, the last copy stays.
+- It also keeps a calendar named PersonalOS in the user's Google account, with dated tasks, active classes, milestones and deadlines (`outgoing.py`). Each sync compares it with the database and sends only the differences, a few seconds after a change. PersonalOS owns those events, so edits to them in Google don't come back. Events the user adds to that calendar are left alone.
 - The user signs in with their normal browser, which returns to a temporary address on this laptop (OAuth with PKCE). The client belongs to the user's own Google project.
 
 ## Security
