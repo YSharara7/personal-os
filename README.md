@@ -41,7 +41,7 @@ So the home page became a map. Each section is a place on it that already shows 
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TB
     W[Desktop window<br>pywebview] --> UI[Interface<br>React, TypeScript]
     UI -->|REST + launch token| API[Local server<br>FastAPI]
     API --> DB[(SQLite)]
