@@ -384,6 +384,8 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
         </div>
 
         <div className="flex flex-col gap-6">
+          <SleepCard onOpenCalendar={() => onOpen('calendar')} />
+
           <AreaCard
             area="habits"
             onOpen={onOpen}
@@ -467,8 +469,6 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
             {classes.length > 5 && <span className={quietText}>{classes.length - 5} more</span>}
             {projects && classes.length === 0 && <span className={quietText}>What are you taking?</span>}
           </AreaCard>
-
-          <SleepCard onOpenCalendar={() => onOpen('calendar')} />
         </div>
       </div>
     </div>
