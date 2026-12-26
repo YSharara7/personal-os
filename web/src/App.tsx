@@ -3,8 +3,7 @@ import { api, message } from './api'
 import { Backups, type BackupStatus } from './Backups'
 import { Calendar } from './Calendar'
 import { Habits } from './Habits'
-import { AREAS, type Area } from './areas'
-import { Health } from './Health'
+import type { Area } from './areas'
 import { Home } from './Home'
 import { Icon } from './Icon'
 import { ProjectPage } from './ProjectPage'
@@ -13,7 +12,7 @@ import type { ProjectSummary } from './projectTypes'
 import { Tasks, VIEWS, type View } from './Tasks'
 import { animate, canvas } from './ui'
 
-type Page = 'home' | View | Exclude<Area, 'tasks'>
+type Page = 'home' | View | 'calendar' | 'habits' | 'projects' | 'classes' | 'backups'
 /** Where the user is. At most one of `tag` and `project` is set. */
 type Place = { page: Page; tag?: string; project?: string }
 type Tag = { name: string; open_tasks: number }
@@ -115,7 +114,10 @@ export function App() {
 
   const openProject = (id: string) =>
     setPlace({ page: projects?.find((p) => p.id === id)?.kind === 'class' ? 'classes' : 'projects', project: id })
-  const area = page in AREAS ? (page as Area) : 'tasks'
+  const area: Area =
+    page === 'calendar' || page === 'classes' || page === 'projects' || page === 'habits' || page === 'backups'
+      ? page
+      : 'tasks'
 
   return (
     <div className={`flex h-screen text-neutral-900 dark:text-neutral-100 ${canvas}`}>
@@ -200,8 +202,6 @@ export function App() {
           />
         ) : page === 'habits' ? (
           <Habits />
-        ) : page === 'health' ? (
-          <Health />
         ) : (page === 'projects' || page === 'classes') && project ? (
           <ProjectPage
             key={project}

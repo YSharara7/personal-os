@@ -72,13 +72,9 @@ A habit has `name`, `color`, `on_home` (whether the home page shows it, at most 
 
 `title`, `due_on` (nullable) and `completed_at`.
 
-### weights and weight_goals
+### sleeps
 
-`weights` has one row a day: `measured_on` (unique) and `pounds`. `weight_goals` has at most one row: `pounds` and `reach_by` (nullable).
-
-### workouts and workout_exercises
-
-A workout has `name`, `done_on` and `minutes` (nullable). An exercise has `workout_id` (deleted with the workout), `position`, `name`, `sets`, `reps` and `pounds` (nullable, when no weight is used).
+A copy of the sleeps in Google Health: `started_at`, `ended_at`, `is_main` (not a nap), `minutes_asleep`, and `minutes_deep`, `minutes_rem` and `minutes_light` (null without stages). Every sync replaces the last 30 days. The energy estimate is calculated, not stored.
 
 ### calendar_events
 
@@ -88,5 +84,4 @@ A copy of the main Google calendar, from 90 days back to 400 days ahead: `title`
 
 - **MVP:** `settings`
 - **Then:** `attachments`, `links`
-- **Health:** `metrics`, `measurements`, `sleep_sessions`
 - **Finance:** `accounts`, `transactions`, `categories`, `budgets`, `subscriptions`

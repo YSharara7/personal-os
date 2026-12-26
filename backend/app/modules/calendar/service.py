@@ -1,4 +1,5 @@
-"""Copies events from Google Calendar, and keeps a calendar of its own there with what PersonalOS has.
+"""The connection to Google. Copies events from Google Calendar, keeps a calendar of its own there with what
+PersonalOS has, and copies sleep from Google Health when the user wants that.
 
 The permissions asked for can read all events, but only change calendars that PersonalOS made.
 """
@@ -27,6 +28,8 @@ from sqlalchemy.orm import Session
 from app.core.db import data_dir, utcnow
 from app.modules.calendar import outgoing
 from app.modules.calendar.models import CalendarEvent
+from app.modules.sleep import google as sleep_source
+from app.modules.sleep.models import Sleep
 
 SCOPE = "https://www.googleapis.com/auth/calendar.events.readonly"
 SEND_SCOPE = "https://www.googleapis.com/auth/calendar.app.created"
@@ -63,13 +66,15 @@ class State:
     synced_at: datetime | None = None
     error: str | None = None
     sign_in_ended: bool = False
+    # Apart from `error`, because the calendar works without sleep.
+    sleep_error: str | None = None
     # The sign-in being waited for. A newer one replaces it.
     attempt: object | None = None
 
 
 def stored() -> dict | None:
     """None when not connected. Otherwise the client's id and secret, the refresh token, whether PersonalOS may
-    send (can_send) and the id of the calendar it made (calendar_id)."""
+    send (can_send) and read sleep (can_read_sleep), and the id of the calendar it made (calendar_id)."""
     text = vault.get_password(CREDENTIAL, str(data_dir()))
     return json.loads(text) if text else None
 
@@ -103,12 +108,15 @@ def request(
 def explain(code: int, body: str) -> str:
     if "invalid_client" in body or "unauthorized_client" in body:
         return "Google doesn't recognize this client ID and secret"
+    if "ACCOUNT_NOT_LINKED" in body:
+        return "Set up your profile in the Google Health app on your phone first, then try again"
     if "accessNotConfigured" in body or "SERVICE_DISABLED" in body:
-        return "Turn on the Google Calendar API in your Google project, then try again"
+        name = "Google Health API" if "health.googleapis.com" in body else "Google Calendar API"
+        return f"Turn on the {name} in your Google project, then try again"
     return f"Google refused the request ({code})"
 
 
-def sign_in(client: dict, still_wanted) -> dict | None:
+def sign_in(client: dict, sleep: bool, still_wanted) -> dict | None:
     """Opens the browser and waits for the answer. Returns what to store, or None if no longer wanted."""
     verifier, state = secrets.token_urlsafe(64), secrets.token_urlsafe(32)
     answer: dict[str, str] = {}
@@ -140,7 +148,7 @@ def sign_in(client: dict, still_wanted) -> dict | None:
             "client_id": client["client_id"],
             "redirect_uri": redirect,
             "response_type": "code",
-            "scope": f"{SCOPE} {SEND_SCOPE}",
+            "scope": " ".join([SCOPE, SEND_SCOPE, *([sleep_source.SCOPE] if sleep else [])]),
             "state": state,
             "code_challenge": challenge,
             "code_challenge_method": "S256",
@@ -176,6 +184,7 @@ def sign_in(client: dict, still_wanted) -> dict | None:
         "client_secret": client["client_secret"],
         "refresh_token": tokens["refresh_token"],
         "can_send": SEND_SCOPE in allowed,
+        "can_read_sleep": sleep_source.SCOPE in allowed,
     }
 
 
@@ -183,21 +192,24 @@ def store(credentials: dict) -> None:
     vault.set_password(CREDENTIAL, str(data_dir()), json.dumps(credentials))
 
 
-def connect(app: FastAPI, client: dict) -> None:
-    """Runs in its own thread, because the user may take minutes."""
+def connect(app: FastAPI, client: dict, sleep: bool = False) -> None:
+    """Runs in its own thread, because the user may take minutes. Sleep is asked for again once it was allowed."""
+    sleep = sleep or bool((stored() or {}).get("can_read_sleep"))
     state: State = app.state.calendar
     attempt = state.attempt = object()
-    state.error = None
+    state.error = state.sleep_error = None
 
     def run():
         try:
-            credentials = sign_in(client, lambda: state.attempt is attempt)
+            credentials = sign_in(client, sleep, lambda: state.attempt is attempt)
             with lock:
                 if credentials is None or state.attempt is not attempt:
                     return
                 # The calendar made earlier is used again.
                 store({**credentials, "calendar_id": (stored() or {}).get("calendar_id")})
             sync(app)
+            if sleep and not credentials["can_read_sleep"]:
+                state.sleep_error = "PersonalOS wasn't allowed to see your sleep. Connect again and tick that box"
         except CalendarError as e:
             if state.attempt is attempt:
                 state.error = str(e)
@@ -216,6 +228,7 @@ def disconnect(app: FastAPI) -> None:
             vault.delete_password(CREDENTIAL, str(data_dir()))
         with Session(app.state.engine) as db:
             db.execute(delete(CalendarEvent))
+            db.execute(delete(Sleep))
             db.commit()
         app.state.calendar = State()
     if credentials is None:
@@ -302,6 +315,17 @@ def send(app: FastAPI, credentials: dict, token: str) -> None:
     outgoing.update_calendar(request, token, credentials["calendar_id"], wanted)
 
 
+def sync_sleep(app: FastAPI, token: str) -> None:
+    state: State = app.state.calendar
+    try:
+        sleep_source.copy_sleep(app.state.engine, request, token)
+        state.sleep_error = None
+    except CalendarError as e:
+        state.sleep_error = str(e)
+    except (KeyError, TypeError, ValueError):
+        state.sleep_error = "Google sent sleep data that PersonalOS can't read"
+
+
 def sync(app: FastAPI) -> None:
     """Does nothing when not connected. A failure is reported in the status, and the last copy stays."""
     with lock:
@@ -311,6 +335,8 @@ def sync(app: FastAPI) -> None:
             return
         try:
             token = access_token(credentials)
+            if credentials.get("can_read_sleep"):
+                sync_sleep(app, token)
             events = fetch(token)
             with Session(app.state.engine) as db:
                 db.execute(delete(CalendarEvent))

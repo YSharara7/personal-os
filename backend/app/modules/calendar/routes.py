@@ -28,14 +28,14 @@ def get_status(request: Request):
 
 
 @router.post("/connect", response_model=CalendarStatus, status_code=202)
-def connect(request: Request, body: GoogleClient | None = None):
+def connect(request: Request, body: GoogleClient | None = None, sleep: bool = False):
     """Opens Google's sign-in page in the browser. The status tells when it is done.
 
-    Without a client it signs in again with the stored one."""
+    Without a client it signs in again with the stored one. `sleep` also asks to see the user's sleep."""
     client = body.model_dump() if body else service.stored()
     if client is None:
         raise HTTPException(400, "Connect Google Calendar first")
-    service.connect(request.app, client)
+    service.connect(request.app, client, sleep)
     return get_status(request)
 
 
