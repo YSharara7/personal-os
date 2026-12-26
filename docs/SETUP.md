@@ -61,4 +61,4 @@ uv run --directory backend alembic revision --autogenerate -m "describe the chan
 
 ## Secrets
 
-None yet. Never commit secrets.
+The app needs none to build or run. Google Calendar is optional: create a desktop OAuth client in your own Google Cloud project and enter it in the app, which keeps it in Windows Credential Manager. Never commit secrets.
