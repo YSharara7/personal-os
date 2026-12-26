@@ -49,6 +49,7 @@ REST under `/api/v1`. While the app runs, `/docs` on its address shows the full 
 | `POST /goals` | Create: `title`, optional `due_on` |
 | `PATCH /goals/{id}` | Change `title`, `due_on` or `completed` |
 | `DELETE /goals/{id}` | Delete |
+| `GET /home-layout`, `PUT /home-layout` | The cards in the three `columns` of the home page; null until the user moves one |
 | `GET /sleep` | Last night's sleep, the week's average, an energy estimate for the day, and how the connection is doing |
 | `GET /calendar` | Google Calendar status: `connected`, `can_send` (may also send to Google), `connecting`, `synced_at`, `error` and `sign_in_ended` (the user must sign in again) |
 | `POST /calendar/connect` | Open Google's sign-in in the browser: `client_id`, `client_secret`, or no body to sign in again with the stored client. `?sleep=true` also asks to see the user's sleep. Poll the status until `connecting` is false |

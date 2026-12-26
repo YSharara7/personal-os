@@ -72,6 +72,10 @@ A habit has `name`, `color`, `on_home` (whether the home page shows it, at most 
 
 `title`, `due_on` (nullable) and `completed_at`.
 
+### home_layouts
+
+One row, once the user moves a card on the home page. `columns` is JSON: the names of the cards in the left, middle and right column.
+
 ### sleeps
 
 A copy of the sleeps in Google Health: `started_at`, `ended_at`, `is_main` (not a nap), `minutes_asleep`, and `minutes_deep`, `minutes_rem` and `minutes_light` (null without stages). Every sync replaces the last 30 days. The energy estimate is calculated, not stored.
