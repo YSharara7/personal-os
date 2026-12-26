@@ -1,4 +1,5 @@
 import asyncio
+import getpass
 import os
 import secrets
 from contextlib import asynccontextmanager
@@ -62,6 +63,12 @@ def create_app(token: str | None = None, web_dir: Path | None = None) -> FastAPI
     api.include_router(build_router)
     api.include_router(habits_router)
     api.include_router(backups_router)
+
+    @api.get("/user", tags=["user"])
+    def read_user() -> dict[str, str]:
+        """The Windows account name, for the greeting."""
+        return {"name": getpass.getuser()}
+
     app.include_router(api)
 
     if web_dir:

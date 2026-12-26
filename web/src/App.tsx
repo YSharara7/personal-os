@@ -29,6 +29,16 @@ export function App() {
   const [status, setStatus] = useState<BackupStatus>()
   const [statusError, setStatusError] = useState('')
 
+  const [userName, setUserName] = useState('')
+
+  // Without a name the greeting still works, so a failure needs no message.
+  useEffect(() => {
+    api<{ name: string }>('GET', '/user').then(
+      ({ name }) => setUserName(name),
+      () => {},
+    )
+  }, [])
+
   // The counts are a hint. If they can't load, the task list itself reports the problem.
   const loadCounts = useCallback(() => {
     api<Counts>('GET', '/tasks/counts').then(setCounts, () => setCounts(undefined))
@@ -89,6 +99,7 @@ export function App() {
     return (
       <main className="flex h-screen overflow-y-auto bg-neutral-50 bg-[radial-gradient(var(--color-neutral-200)_1px,transparent_1px)] bg-size-[1.5rem_1.5rem] p-6 text-neutral-900 lg:p-10 dark:bg-neutral-900 dark:bg-[radial-gradient(var(--color-neutral-800)_1px,transparent_1px)] dark:text-neutral-100">
         <Home
+          userName={userName}
           projects={projects}
           projectsError={projectsError}
           backupProblem={backupProblem}

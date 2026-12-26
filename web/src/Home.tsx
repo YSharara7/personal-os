@@ -61,6 +61,8 @@ const greeting = (hour: number) =>
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`
 
 type Props = {
+  /** Empty until it is loaded. */
+  userName: string
   projects?: ProjectSummary[]
   projectsError: string
   backupProblem: string
@@ -69,7 +71,7 @@ type Props = {
 }
 
 /** The main screen: a map of every section, with what matters most in each. */
-export function Home({ projects, projectsError, backupProblem, onOpen, reload }: Props) {
+export function Home({ userName, projects, projectsError, backupProblem, onOpen, reload }: Props) {
   const [tasks, setTasks] = useState<Task[]>()
   const [habits, setHabits] = useState<Habit[]>()
   const [error, setError] = useState('')
@@ -261,7 +263,10 @@ export function Home({ projects, projectsError, backupProblem, onOpen, reload }:
 
         <div className="order-first flex flex-col gap-6 lg:order-none lg:gap-10">
           <header className="rounded-3xl bg-neutral-50 py-3 text-center dark:bg-neutral-900">
-            <h1 className="text-2xl font-bold tracking-tight">{greeting(now.getHours())}, Youssef</h1>
+            <h1 className="text-2xl font-bold tracking-tight">
+              {greeting(now.getHours())}
+              {userName && `, ${userName}`}
+            </h1>
             <p className={`text-sm ${quietText}`}>
               {now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
             </p>

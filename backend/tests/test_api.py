@@ -173,3 +173,8 @@ def test_tasks_due_between_two_dates(client):
         client.post(TASKS, json={"title": str(day), "due_on": day})
     found = client.get(TASKS, params={"due_from": "2027-01-02", "due_to": "2027-01-04"}).json()
     assert [task["title"] for task in found] == ["2027-01-02", "2027-01-04"]
+
+
+def test_user_is_the_windows_account(client, monkeypatch):
+    monkeypatch.setattr("getpass.getuser", lambda: "Ada")
+    assert client.get("/api/v1/user").json() == {"name": "Ada"}
