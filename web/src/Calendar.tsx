@@ -10,7 +10,9 @@ import { card, errorText, quietButton, quietText, sheet } from './ui'
 const DAYS_SHOWN = 42
 const BLOCKS_PER_DAY = 3
 
-const block = 'block shrink-0 animate-rise truncate rounded px-1.5 text-left text-xs leading-4.5 font-medium'
+/** One line high, so a time that doesn't fit wraps out of sight instead of being cut in half. */
+const block =
+  'flex h-4.5 shrink-0 animate-rise flex-wrap gap-x-1 overflow-hidden rounded px-1.5 text-left text-xs leading-4.5 font-medium'
 /** By priority. Tasks without one look like low priority, and overdue ones like high. */
 const BLOCK_COLORS = {
   1: 'bg-blue-100 text-blue-900 dark:bg-blue-900 dark:text-blue-100',
@@ -176,13 +178,15 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
                         : DEADLINE_COLORS[deadline.kind]
                     }`}
                   >
-                    {deadline.title} · {deadline.project_name}
+                    <span className="max-w-full truncate">
+                      {deadline.title} · {deadline.project_name}
+                    </span>
                   </span>
                 ))}
                 {shownTasks.map((task) => (
                   <button
                     key={task.id}
-                    title={task.title}
+                    title={task.due_time ? `${task.title} ${formatTime(task.due_time)}` : task.title}
                     onClick={(e) => {
                       e.stopPropagation()
                       select(date, task.id)
@@ -195,8 +199,8 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
                           : BLOCK_COLORS[task.priority ?? 1]
                     }`}
                   >
-                    {task.title}
-                    {task.due_time && ` ${formatTime(task.due_time)}`}
+                    <span className="max-w-full truncate">{task.title}</span>
+                    {task.due_time && <span> {formatTime(task.due_time)}</span>}
                   </button>
                 ))}
                 {shownClasses.map((course) => (
@@ -205,8 +209,8 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
                     title={`${course.name} ${meetingText(course)}`}
                     className={`${block} bg-pink-100 text-pink-900 dark:bg-pink-950 dark:text-pink-200`}
                   >
-                    {course.name}
-                    {course.starts_at && ` ${formatTime(course.starts_at)}`}
+                    <span className="max-w-full truncate">{course.name}</span>
+                    {course.starts_at && <span> {formatTime(course.starts_at)}</span>}
                   </span>
                 ))}
                 {total > room && <span className={`px-1 text-xs ${quietText}`}>{total - room} more</span>}
