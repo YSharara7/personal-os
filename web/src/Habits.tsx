@@ -30,7 +30,9 @@ export type Habit = {
   done_on: string[]
 }
 
-const longDate = (date: Date) => date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
+// Shared, because making one for each of the hundreds of boxes slows down opening the page.
+const dateFormat = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
+const longDate = (date: Date) => dateFormat.format(date)
 
 /** The API sends this many weeks. */
 const WEEKS = 26
@@ -46,19 +48,18 @@ function History({ habit, now }: { habit: Habit; now: Date }) {
     <div
       role="img"
       aria-label={`Done on ${days.filter((day) => done.has(isoDate(day))).length} days in the last ${WEEKS} weeks`}
-      className="mt-4 grid grid-flow-col grid-cols-[repeat(26,minmax(0,1fr))] grid-rows-7 gap-[3px]"
+      className="mt-4 grid animate-[sweep_0.45s_ease-out] grid-flow-col grid-cols-[repeat(26,minmax(0,1fr))] grid-rows-7 gap-[3px]"
     >
-      {days.map((date, index) => {
+      {days.map((date) => {
         const isDone = done.has(isoDate(date))
         return (
           <span
             key={isoDate(date)}
             title={`${longDate(date)}: ${isDone ? 'done' : habit.days.includes(weekday(date)) ? 'not done' : 'not planned'}`}
             style={{
-              animationDelay: `${Math.floor(index / 7) * 12}ms`,
               backgroundColor: isDone ? COLORS[habit.color] : undefined,
             }}
-            className={`aspect-square animate-[appear_0.25s_both] rounded-[3px] transition-colors duration-300 ${
+            className={`aspect-square rounded-[3px] transition-colors duration-300 ${
               isDone
                 ? ''
                 : habit.days.includes(weekday(date))
