@@ -34,7 +34,14 @@ def main() -> None:
     thread = threading.Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
     thread.start()
 
-    webview.create_window("PersonalOS", f"http://127.0.0.1:{port}/#token={token}", width=1200, height=800, min_size=(640, 480))
+    webview.create_window(
+        "PersonalOS",
+        f"http://127.0.0.1:{port}/#token={token}",
+        width=1200,  # the size when it is not maximized
+        height=800,
+        min_size=(640, 480),
+        maximized=True,
+    )
     webview.start()
 
     server.should_exit = True

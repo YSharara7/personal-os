@@ -9,6 +9,10 @@
 
 /* The browser's default focus ring is almost invisible in dark mode. */
 @layer base {
+  /* Every size is in rem, so this makes the whole interface fill a larger window. The map just fits. */
+  html {
+    font-size: clamp(1rem, min(1.3vw, 2vh), 1.75rem);
+  }
   :focus-visible {
     outline: 2px solid var(--color-blue-500);
     outline-offset: 1px;
