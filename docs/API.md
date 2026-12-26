@@ -56,7 +56,8 @@ REST under `/api/v1`. While the app runs, `/docs` on its address shows the full 
 | `POST /calendar/sync` | Copy the events now, and send what changed |
 | `DELETE /calendar/connection` | Disconnect, and delete the copied events and the PersonalOS calendar in Google. Also cancels a sign-in |
 | `GET /calendar/events` | Events on any day from `due_from` to `due_to` |
-| `GET /user` | `name` of the Windows account, for the greeting |
+| `GET /settings` | Theme, name, daily quote, reminders, sleep goal, and the `windows_name` that is used without a name |
+| `PATCH /settings` | Change some of them |
 | `GET /backups` | Backup status and the saved backups, newest first |
 | `POST /backups` | Back up now |
 | `PUT /backups/password` | Set the `password` for new backups (10 characters or more), then back up |
