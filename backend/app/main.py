@@ -17,6 +17,7 @@ from app.modules.calendar import service as calendar
 from app.modules.calendar.routes import router as calendar_router
 from app.modules.goals.routes import router as goals_router
 from app.modules.habits.routes import router as habits_router
+from app.modules.home.routes import router as home_router
 from app.modules.projects.build_routes import router as build_router
 from app.modules.projects.routes import milestones_router
 from app.modules.projects.routes import router as projects_router
@@ -92,6 +93,7 @@ def create_app(token: str | None = None, web_dir: Path | None = None) -> FastAPI
     api.include_router(build_router)
     api.include_router(habits_router)
     api.include_router(goals_router)
+    api.include_router(home_router)
     api.include_router(calendar_router)
     api.include_router(sleep_router)
     api.include_router(backups_router)

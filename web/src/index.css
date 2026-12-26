@@ -38,7 +38,7 @@
 .intro > svg {
   animation: rise 0.45s 1.2s ease-out backwards;
 }
-.intro .zoom + .zoom {
+.intro .place + .place .zoom {
   animation-delay: 1.35s;
 }
 @keyframes intro {

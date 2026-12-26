@@ -104,14 +104,18 @@ function EnergyDay({ energy: { score, points } }: { energy: Energy }) {
   )
 }
 
+/** Shown at once when the card appears again, until the new answer is here. */
+let latest: Sleep | undefined
+
 /** Last night's sleep from the user's Fitbit, on the home page. It has no page of its own. */
 export function SleepCard({ onOpenCalendar }: { onOpenCalendar: () => void }) {
-  const [sleep, setSleep] = useState<Sleep>()
+  const [sleep, setSleep] = useState(latest)
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
     try {
-      setSleep(await api<Sleep>('GET', '/sleep'))
+      latest = await api<Sleep>('GET', '/sleep')
+      setSleep(latest)
       setError('')
     } catch (e) {
       setError(message(e))
@@ -145,7 +149,11 @@ export function SleepCard({ onOpenCalendar }: { onOpenCalendar: () => void }) {
   const night = sleep?.night
 
   return (
-    <section aria-labelledby="sleep-title" className={`zoom p-5 text-sm ${card}`}>
+    <section
+      aria-labelledby="sleep-title"
+      style={{ viewTransitionName: 'area-sleep' }}
+      className={`zoom p-5 text-sm ${card}`}
+    >
       <div className="flex items-center gap-3">
         <span className="shrink-0 rounded-lg bg-indigo-100 p-2 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
           <Icon name="sleep" />
