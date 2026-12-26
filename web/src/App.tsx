@@ -105,6 +105,7 @@ export function App() {
           projectsError={projectsError}
           backupProblem={backupProblem}
           onOpen={(area) => animate(() => setPlace({ page: area === 'tasks' ? 'today' : area }))}
+          onOpenClass={(id) => animate(() => setPlace({ page: 'classes', project: id }))}
           reload={loadCounts}
         />
       </main>

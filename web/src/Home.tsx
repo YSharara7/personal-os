@@ -10,6 +10,7 @@ import { AreaBadge } from './PageHeader'
 import { Progress } from './Progress'
 import { classesOn, type Deadline, type ProjectSummary } from './projectTypes'
 import { quoteOf } from './quotes'
+import { EXAM_DAYS_BEFORE, remindersOn, type Reminder } from './reminders'
 import type { Task } from './Tasks'
 import { card, errorText, quietText } from './ui'
 
@@ -56,6 +57,11 @@ const greeting = (hour: number) =>
   hour >= 5 && hour < 12 ? 'Good morning' : hour >= 12 && hour < 18 ? 'Good afternoon' : 'Good evening'
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`
 
+function dueText({ days, time }: Reminder) {
+  const day = days < 0 ? 'Yesterday' : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`
+  return time ? `${day}, ${formatTime(time)}` : day
+}
+
 /** The opening animation plays once each time the app starts. */
 let introPlayed = false
 
@@ -66,11 +72,12 @@ type Props = {
   projectsError: string
   backupProblem: string
   onOpen: (area: Area) => void
+  onOpenClass: (id: string) => void
   reload: () => void
 }
 
 /** The main screen: a map of every section, with what matters most in each. */
-export function Home({ userName, projects, projectsError, backupProblem, onOpen, reload }: Props) {
+export function Home({ userName, projects, projectsError, backupProblem, onOpen, onOpenClass, reload }: Props) {
   const [tasks, setTasks] = useState<Task[]>()
   const [habits, setHabits] = useState<Habit[]>()
   const [deadlines, setDeadlines] = useState<Deadline[]>([])
@@ -88,6 +95,9 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
   const today = isoDate(now)
   const week = Array.from({ length: 7 }, (_, index) => addDays(now, index))
   const weekEnd = isoDate(week[6]!)
+  // Reminders look further than the week, and one day back.
+  const deadlinesFrom = isoDate(addDays(now, -1))
+  const deadlinesTo = isoDate(addDays(now, EXAM_DAYS_BEFORE))
 
   useEffect(() => {
     let stale = false
@@ -95,7 +105,7 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
     Promise.all([
       api<Task[]>('GET', `/tasks?limit=500&due_to=${weekEnd}`),
       api<Habit[]>('GET', '/habits'),
-      api<Deadline[]>('GET', `/projects/deadlines?due_from=${today}&due_to=${weekEnd}`),
+      api<Deadline[]>('GET', `/projects/deadlines?due_from=${deadlinesFrom}&due_to=${deadlinesTo}`),
       api<CalendarEvent[]>('GET', `/calendar/events?due_from=${today}&due_to=${weekEnd}`),
       api<GoogleStatus>('GET', '/calendar'),
     ]).then(
@@ -113,7 +123,7 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
     return () => {
       stale = true
     }
-  }, [today, weekEnd, version])
+  }, [today, weekEnd, deadlinesFrom, deadlinesTo, version])
 
   // The day may have changed while the window was in the background.
   useEffect(() => {
@@ -158,6 +168,7 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
     })),
     ...dueToday.map(({ id, title, due_time }) => ({ id, title, time: due_time, place: '' })),
   ].sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99'))
+  const reminders = remindersOn(today, deadlines, tasks ?? [], projects ?? [])
   const [quote, author] = quoteOf(now)
   const problem = error || projectsError
 
@@ -297,6 +308,31 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
               <blockquote className="italic">“{quote}”</blockquote>
               <figcaption className="text-xs">{author}</figcaption>
             </figure>
+            {reminders.length > 0 && (
+              <ul
+                aria-label="Due soon"
+                className="mt-4 rounded-lg border border-pink-200 bg-pink-50 p-1.5 text-left text-sm dark:border-pink-900 dark:bg-pink-950"
+              >
+                {reminders.map((reminder) => (
+                  <li key={reminder.id}>
+                    <button
+                      onClick={() => onOpenClass(reminder.course.id)}
+                      className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors hover:bg-pink-100 dark:hover:bg-pink-900"
+                    >
+                      <Icon name="flag" className="size-4 shrink-0 text-pink-700 dark:text-pink-300" />
+                      <span className="min-w-0 flex-1 truncate" title={`${reminder.title} · ${reminder.course.name}`}>
+                        <span className="font-medium">{reminder.title}</span> · {reminder.course.name}
+                      </span>
+                      <span
+                        className={`shrink-0 text-xs font-medium ${reminder.days >= 0 && reminder.days <= 2 ? 'text-red-700 dark:text-red-300' : 'text-pink-900 dark:text-pink-200'}`}
+                      >
+                        {dueText(reminder)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
             <div className="mt-4">
               <Goals />
             </div>
