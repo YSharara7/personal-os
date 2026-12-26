@@ -22,6 +22,7 @@ REST under `/api/v1`. While the app runs, `/docs` on its address shows the full 
 | `DELETE /tasks/{id}` | Delete permanently, with its subtasks |
 | `GET /tags` | Every tag in use, with its number of open tasks |
 | `GET /projects` | All projects and classes, newest first, with task counts and `next_milestone` (the open one due first) but without notes |
+| `GET /projects/deadlines` | Dated milestones and the last dates of projects and classes from `due_from` to `due_to`, except finished ones |
 | `POST /projects` | Create: `name`, optional `icon` (an emoji) and `kind` (`project` or `class`, which can't change later) |
 | `GET /projects/{id}` | One project with its `notes`, `milestones`, `parts` and `log_entries` |
 | `PATCH /projects/{id}` | Change `name`, `icon`, `summary`, `status` (`planning`, `active`, `paused`, `done`), `deadline`, `notes`, or a class's `meeting_days` (0 is Monday), `starts_at`, `ends_at` and `location` |

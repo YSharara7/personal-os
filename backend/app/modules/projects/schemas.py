@@ -68,6 +68,18 @@ class MilestoneOut(BaseModel):
     completed_at: datetime | None
 
 
+class DeadlineOut(BaseModel):
+    """A dated milestone, or the last date of a project or class itself."""
+
+    id: uuid.UUID
+    project_id: uuid.UUID
+    project_name: str
+    kind: Kind
+    title: str
+    due_on: date
+    completed: bool
+
+
 class PartCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

@@ -2,21 +2,17 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { api, message } from './api'
 import { addDays, formatDate, formatDue, formatTime, isoDate, weekday } from './dates'
 import { COLORS, Confetti, Ring, type Habit } from './Habits'
-import { Icon, type IconName } from './Icon'
+import { AREAS, type Area } from './areas'
+import { Icon } from './Icon'
+import { AreaBadge } from './PageHeader'
 import { Progress } from './Progress'
-import { classesOn, type ProjectSummary } from './projectTypes'
+import { classesOn, type Deadline, type ProjectSummary } from './projectTypes'
 import { quoteOf } from './quotes'
 import type { Task } from './Tasks'
 import { card, errorText, quietText } from './ui'
 
-export type Area = 'tasks' | 'calendar' | 'projects' | 'classes' | 'habits' | 'backups'
-
 type AreaProps = {
   area: Area
-  title: string
-  icon: IconName
-  /** Colors of the icon. */
-  color: string
   onOpen: (area: Area) => void
   children: ReactNode
   /** Controls, which can't be inside the button that opens the area. */
@@ -24,7 +20,7 @@ type AreaProps = {
 }
 
 /** One place on the map. It shares its transition name with the section's page, so that it grows into it. */
-function AreaCard({ area, title, icon, color, onOpen, children, controls }: AreaProps) {
+function AreaCard({ area, onOpen, children, controls }: AreaProps) {
   return (
     <div
       style={{ viewTransitionName: `area-${area}` }}
@@ -37,11 +33,9 @@ function AreaCard({ area, title, icon, color, onOpen, children, controls }: Area
         className="block w-full cursor-pointer rounded-lg p-5 text-left"
       >
         <span className="flex items-center gap-3">
-          <span className={`rounded-lg p-2 transition-transform group-hover:scale-110 ${color}`}>
-            <Icon name={icon} />
-          </span>
+          <AreaBadge area={area} />
           <span id={`${area}-title`} className="flex-1 font-semibold">
-            {title}
+            {AREAS[area].title}
           </span>
           <span aria-hidden className={`transition-transform group-hover:translate-x-1 ${quietText}`}>
             →
@@ -74,6 +68,7 @@ type Props = {
 export function Home({ userName, projects, projectsError, backupProblem, onOpen, reload }: Props) {
   const [tasks, setTasks] = useState<Task[]>()
   const [habits, setHabits] = useState<Habit[]>()
+  const [deadlines, setDeadlines] = useState<Deadline[]>([])
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
   const [celebrations, setCelebrations] = useState(0)
@@ -86,11 +81,16 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
   useEffect(() => {
     let stale = false
     // Open tasks come first, so the limit can only cut off completed ones.
-    Promise.all([api<Task[]>('GET', `/tasks?limit=500&due_to=${weekEnd}`), api<Habit[]>('GET', '/habits')]).then(
-      ([loadedTasks, loadedHabits]) => {
+    Promise.all([
+      api<Task[]>('GET', `/tasks?limit=500&due_to=${weekEnd}`),
+      api<Habit[]>('GET', '/habits'),
+      api<Deadline[]>('GET', `/projects/deadlines?due_from=${today}&due_to=${weekEnd}`),
+    ]).then(
+      ([loadedTasks, loadedHabits, loadedDeadlines]) => {
         if (stale) return
         setTasks(loadedTasks.filter((task) => !task.completed_at))
         setHabits(loadedHabits)
+        setDeadlines(loadedDeadlines.filter((deadline) => !deadline.completed))
         setError('')
       },
       (e: unknown) => !stale && setError(message(e)),
@@ -98,7 +98,7 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
     return () => {
       stale = true
     }
-  }, [weekEnd, version])
+  }, [today, weekEnd, version])
 
   // The day may have changed while the window was in the background.
   useEffect(() => {
@@ -124,8 +124,11 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
   const topStreak = Math.max(0, ...(habits ?? []).map((habit) => habit.streak))
   const building = projects?.filter(({ kind, status }) => kind === 'project' && status !== 'done') ?? []
   const classes = projects?.filter(({ kind, status }) => kind === 'class' && status !== 'done') ?? []
-  // Things without a time come last.
+  // Things without a time come last, and deadlines come first among them.
   const agenda = [
+    ...deadlines
+      .filter((deadline) => deadline.due_on === today)
+      .map(({ id, title, project_name }) => ({ id, title, time: null, place: project_name })),
     ...classesOn(projects ?? [], now).map(({ id, icon, name, starts_at, location }) => ({
       id,
       title: `${icon} ${name}`,
@@ -185,13 +188,7 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
 
       <div className="relative grid gap-6 lg:grid-cols-3 lg:gap-12">
         <div className="flex flex-col gap-6 lg:gap-10 lg:pt-16">
-          <AreaCard
-            area="tasks"
-            title="Tasks"
-            icon="all"
-            color="bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
-            onOpen={onOpen}
-          >
+          <AreaCard area="tasks" onOpen={onOpen}>
             <span className="flex flex-wrap items-baseline gap-x-3">
               <span className="text-lg font-semibold">{tasks ? `${dueToday.length} due today` : '…'}</span>
               {overdue.length > 0 && (
@@ -213,17 +210,12 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
             {tasks && nextTasks.length === 0 && <span className={quietText}>Nothing waiting. Enjoy it!</span>}
           </AreaCard>
 
-          <AreaCard
-            area="calendar"
-            title="Calendar"
-            icon="calendar"
-            color="bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300"
-            onOpen={onOpen}
-          >
+          <AreaCard area="calendar" onOpen={onOpen}>
             <span className="grid grid-cols-7 text-center text-xs">
               {week.map((date) => {
                 const due = tasks?.filter((task) => task.due_on === isoDate(date)).length ?? 0
                 const meeting = classesOn(projects ?? [], date).length
+                const ending = deadlines.filter((deadline) => deadline.due_on === isoDate(date)).length
                 return (
                   <span key={isoDate(date)} className="flex flex-col items-center gap-1">
                     <span className={quietText}>{date.toLocaleDateString(undefined, { weekday: 'short' })}</span>
@@ -233,12 +225,14 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
                       {date.getDate()}
                     </span>
                     <span className="flex h-1.5 gap-0.5">
+                      {ending > 0 && <span className="size-1.5 rounded-full bg-orange-600 dark:bg-orange-400" />}
                       {Array.from({ length: Math.min(due, 3) }, (_, index) => (
                         <span key={index} className="size-1.5 rounded-full bg-blue-600 dark:bg-blue-400" />
                       ))}
                       {meeting > 0 && <span className="size-1.5 rounded-full bg-pink-600 dark:bg-pink-400" />}
                     </span>
                     {due > 0 && <span className="sr-only">{plural(due, 'task')}</span>}
+                    {ending > 0 && <span className="sr-only">{plural(ending, 'deadline')}</span>}
                     {meeting > 0 && <span className="sr-only">{plural(meeting, 'class', 'classes')}</span>}
                   </span>
                 )
@@ -289,13 +283,7 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
               </button>
             </p>
           )}
-          <AreaCard
-            area="projects"
-            title="Projects"
-            icon="projects"
-            color="bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300"
-            onOpen={onOpen}
-          >
+          <AreaCard area="projects" onOpen={onOpen}>
             {building.slice(0, 3).map((project) => (
               <span key={project.id} className="mb-4 block last:mb-0">
                 <span className="flex gap-2 font-medium">
@@ -317,13 +305,7 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
             {projects && building.length === 0 && <span className={quietText}>What do you want to build?</span>}
           </AreaCard>
 
-          <AreaCard
-            area="classes"
-            title="Classes"
-            icon="classes"
-            color="bg-pink-100 text-pink-700 dark:bg-pink-950 dark:text-pink-300"
-            onOpen={onOpen}
-          >
+          <AreaCard area="classes" onOpen={onOpen}>
             {classes.slice(0, 5).map((course) => (
               <span key={course.id} className="mb-3 block last:mb-0">
                 <span className="flex items-baseline gap-2">
@@ -349,9 +331,6 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
         <div className="flex flex-col gap-6 lg:gap-10 lg:pt-8">
           <AreaCard
             area="habits"
-            title="Habits"
-            icon="habits"
-            color="bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300"
             onOpen={onOpen}
             controls={
               <>
@@ -412,13 +391,7 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
             )}
           </AreaCard>
 
-          <AreaCard
-            area="backups"
-            title="Backups"
-            icon="backups"
-            color="bg-neutral-200 text-neutral-700 dark:bg-neutral-700 dark:text-neutral-200"
-            onOpen={onOpen}
-          >
+          <AreaCard area="backups" onOpen={onOpen}>
             {backupProblem ? (
               <span className="font-medium text-amber-800 dark:text-amber-400">{backupProblem}</span>
             ) : (

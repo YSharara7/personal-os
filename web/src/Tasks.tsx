@@ -6,7 +6,7 @@ import { PageHeader } from './PageHeader'
 import { SubtaskInput } from './SubtaskInput'
 import type { Project, ProjectSummary } from './projectTypes'
 import { PRIORITIES, TaskForm, type TaskFields } from './TaskForm'
-import { animate, errorText, quietText } from './ui'
+import { animate, errorText, quietText, sheet as sheetClass } from './ui'
 
 type Subtask = { id: string; title: string; completed_at: string | null }
 export type Task = TaskFields & Subtask & { subtasks: Subtask[] }
@@ -38,6 +38,8 @@ function viewOfDate(due: string): View {
 }
 
 type Props = {
+  /** Lies on its own card, as a page. */
+  sheet?: boolean
   view: View
   /** Shows only tasks with this tag. */
   tag?: string
@@ -60,6 +62,7 @@ const deleteColor = 'hover:text-red-700 dark:hover:text-red-400'
 const doneText = 'text-neutral-500 line-through dark:text-neutral-400'
 
 export function Tasks({
+  sheet,
   view,
   tag,
   allTags,
@@ -235,8 +238,8 @@ export function Tasks({
             />
           </div>
         ) : (
-          <div className="border-b border-neutral-200 dark:border-neutral-800">
-            <div className="group flex items-start gap-3 px-2 transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-800/60">
+          <div className="border-b border-neutral-200 dark:border-neutral-700">
+            <div className="group flex items-start gap-3 px-2 transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-700/60">
               <input
                 type="checkbox"
                 aria-label={`Complete ${task.title}`}
@@ -358,9 +361,10 @@ export function Tasks({
   const unsorted = rows.filter(({ task }) => !sections.some((section) => section.has(task)))
 
   return (
-    <div className={project || day ? '' : 'mx-auto max-w-2xl'}>
+    <div className={sheet ? `mx-auto max-w-3xl ${sheetClass}` : ''}>
       {!project && !day && (
         <PageHeader
+          area="tasks"
           title={tag ?? VIEWS[view].label}
           subtitle={
             view === 'today'

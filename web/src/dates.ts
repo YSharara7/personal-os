@@ -30,7 +30,7 @@ export function formatDate(due: string) {
   if (days === 1) return 'Tomorrow'
   if (days === -1) return 'Yesterday'
   if (days > 1 && days < 7) return date.toLocaleDateString(undefined, { weekday: 'long' })
-  const year = date.getFullYear() === now.getFullYear() ? undefined : 'numeric'
+  const year = date.getFullYear() === now.getFullYear() || Math.abs(days) < 180 ? undefined : 'numeric'
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year })
 }
 

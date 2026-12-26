@@ -29,6 +29,17 @@ export type ProjectSummary = {
 
 export type Milestone = { id: string; title: string; due_on: string | null; completed_at: string | null }
 
+/** A dated milestone, or the last date of a project or class itself. */
+export type Deadline = {
+  id: string
+  project_id: string
+  project_name: string
+  kind: 'project' | 'class'
+  title: string
+  due_on: string
+  completed: boolean
+}
+
 export type Part = {
   id: string
   name: string

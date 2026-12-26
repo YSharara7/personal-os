@@ -97,7 +97,7 @@ export function Backups({ status, loadError, reload }: Props) {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader title="Backups" subtitle="An encrypted copy of everything, saved once a day" />
+      <PageHeader area="backups" title="Backups" subtitle="An encrypted copy of everything, saved once a day" />
 
       {status && !status.onedrive_signed_in && (
         <p className={warning}>
@@ -105,7 +105,9 @@ export function Backups({ status, loadError, reload }: Props) {
           cloud. Open OneDrive from the Start menu and sign in.
         </p>
       )}
-      {status?.error && <p className={warning}>The last backup failed: {status.error}. PersonalOS tries again every hour.</p>}
+      {status?.error && (
+        <p className={warning}>The last backup failed: {status.error}. PersonalOS tries again every hour.</p>
+      )}
 
       <div aria-live="polite">
         {busy && <p className={`mt-4 text-sm ${quietText}`}>Working…</p>}

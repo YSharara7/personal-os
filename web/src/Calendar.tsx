@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { api, message } from './api'
 import { addDays, formatTime, isoDate } from './dates'
+import { Icon } from './Icon'
 import { PageHeader } from './PageHeader'
-import { classesOn, meetingText, type ProjectSummary } from './projectTypes'
+import { classesOn, meetingText, type Deadline, type ProjectSummary } from './projectTypes'
 import { Tasks, type Task, type View } from './Tasks'
-import { card, errorText, quietButton, quietText } from './ui'
+import { card, errorText, quietButton, quietText, sheet } from './ui'
 
 const DAYS_SHOWN = 42
 const BLOCKS_PER_DAY = 3
@@ -20,6 +21,9 @@ const BLOCK_COLORS = {
 const firstOfMonth = (date: Date) => new Date(date.getFullYear(), date.getMonth(), 1)
 const longDate = (date: Date) => date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
 
+/** Solid, because these matter most. */
+const DEADLINE_COLORS = { project: 'bg-orange-700 text-white', class: 'bg-pink-700 text-white' }
+
 type Props = {
   allTags: string[]
   projects: ProjectSummary[]
@@ -28,7 +32,7 @@ type Props = {
   onLoaded: () => void
 }
 
-/** A month of tasks and classes, with the chosen day's list below it. */
+/** A month of deadlines, tasks and classes, with the chosen day's list below it. */
 export function Calendar({ onLoaded, ...taskProps }: Props) {
   const now = new Date()
   const today = isoDate(now)
@@ -37,6 +41,7 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
   const [openTask, setOpenTask] = useState<string>()
   const [direction, setDirection] = useState(0)
   const [tasks, setTasks] = useState<Task[]>([])
+  const [deadlines, setDeadlines] = useState<Deadline[]>([])
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
   const dayList = useRef<HTMLElement>(null)
@@ -49,10 +54,14 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
   useEffect(() => {
     let stale = false
     // shortcut: shows at most 500 tasks for the six weeks, add paging if a month can grow past that
-    api<Task[]>('GET', `/tasks?limit=500&due_from=${from}&due_to=${to}`).then(
-      (loaded) => {
+    Promise.all([
+      api<Task[]>('GET', `/tasks?limit=500&due_from=${from}&due_to=${to}`),
+      api<Deadline[]>('GET', `/projects/deadlines?due_from=${from}&due_to=${to}`),
+    ]).then(
+      ([loadedTasks, loadedDeadlines]) => {
         if (stale) return
-        setTasks(loaded)
+        setTasks(loadedTasks)
+        setDeadlines(loadedDeadlines)
         setError('')
       },
       (e: unknown) => !stale && setError(message(e)),
@@ -84,14 +93,14 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
   return (
     <div className="mx-auto max-w-5xl">
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <PageHeader title={month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })} />
-        <div className="flex gap-1">
+        <PageHeader area="calendar" title={month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })} />
+        <div className="flex items-center gap-1">
           <button
             aria-label="Previous month"
             onClick={() => show(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
             className={quietButton}
           >
-            ‹
+            <Icon name="back" />
           </button>
           <button onClick={() => select(now)} className={quietButton}>
             Today
@@ -101,7 +110,7 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
             onClick={() => show(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
             className={quietButton}
           >
-            ›
+            <Icon name="next" />
           </button>
         </div>
       </div>
@@ -130,10 +139,12 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
             const day = isoDate(date)
             const due = tasks.filter((task) => task.due_on === day)
             const classes = classesOn(taskProps.projects, date)
-            const total = due.length + classes.length
+            const ending = deadlines.filter((deadline) => deadline.due_on === day)
+            const total = ending.length + due.length + classes.length
             const room = total > BLOCKS_PER_DAY ? BLOCKS_PER_DAY - 1 : BLOCKS_PER_DAY
-            const shownTasks = due.slice(0, room)
-            const shownClasses = classes.slice(0, room - shownTasks.length)
+            const shownDeadlines = ending.slice(0, room)
+            const shownTasks = due.slice(0, room - shownDeadlines.length)
+            const shownClasses = classes.slice(0, room - shownDeadlines.length - shownTasks.length)
             const open = due.filter((task) => !task.completed_at).length
             return (
               <div
@@ -146,7 +157,7 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
                 }`}
               >
                 <button
-                  aria-label={`${longDate(date)}, ${open} open ${open === 1 ? 'task' : 'tasks'}${classes.length > 0 ? `, ${classes.length} ${classes.length === 1 ? 'class' : 'classes'}` : ''}`}
+                  aria-label={`${longDate(date)}${ending.length > 0 ? `, ${ending.length} ${ending.length === 1 ? 'deadline' : 'deadlines'}` : ''}, ${open} open ${open === 1 ? 'task' : 'tasks'}${classes.length > 0 ? `, ${classes.length} ${classes.length === 1 ? 'class' : 'classes'}` : ''}`}
                   aria-pressed={day === selected}
                   aria-current={day === today ? 'date' : undefined}
                   className={`size-6 shrink-0 cursor-pointer rounded-full text-xs tabular-nums aria-[current=date]:bg-blue-600 aria-[current=date]:font-semibold aria-[current=date]:text-white ${
@@ -155,6 +166,19 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
                 >
                   {date.getDate()}
                 </button>
+                {shownDeadlines.map((deadline) => (
+                  <span
+                    key={deadline.id}
+                    title={`${deadline.project_name}: ${deadline.title}`}
+                    className={`${block} ${
+                      deadline.completed
+                        ? `bg-neutral-100 line-through dark:bg-neutral-700 ${quietText}`
+                        : DEADLINE_COLORS[deadline.kind]
+                    }`}
+                  >
+                    {deadline.title} · {deadline.project_name}
+                  </span>
+                ))}
                 {shownTasks.map((task) => (
                   <button
                     key={task.id}
@@ -192,13 +216,31 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
         </div>
       </div>
 
-      <section ref={dayList} aria-label="Chosen day" className="mt-6">
+      <section ref={dayList} aria-label="Chosen day" className={`mt-6 ${sheet}`}>
         <h2 className="px-2 pb-1 text-lg font-semibold">{longDate(new Date(`${selected}T00:00`))}</h2>
+        {deadlines
+          .filter((deadline) => deadline.due_on === selected)
+          .map((deadline) => (
+            <button
+              key={deadline.id}
+              onClick={() => taskProps.onOpenProject(deadline.project_id)}
+              className="flex w-full animate-rise cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-700/60"
+            >
+              <Icon
+                name="flag"
+                className={`size-4 ${deadline.kind === 'class' ? 'text-pink-700 dark:text-pink-400' : 'text-orange-700 dark:text-orange-400'}`}
+              />
+              <span className={`truncate font-medium ${deadline.completed ? 'line-through' : ''}`}>
+                {deadline.title}
+              </span>
+              <span className={quietText}>{deadline.project_name}</span>
+            </button>
+          ))}
         {classesOn(taskProps.projects, new Date(`${selected}T00:00`)).map((course) => (
           <button
             key={course.id}
             onClick={() => taskProps.onOpenProject(course.id)}
-            className="flex w-full animate-rise cursor-pointer items-baseline gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-800"
+            className="flex w-full animate-rise cursor-pointer items-baseline gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-700/60"
           >
             <span aria-hidden>{course.icon}</span>
             <span className="truncate font-medium">{course.name}</span>

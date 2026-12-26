@@ -191,7 +191,7 @@ export function Habits() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <PageHeader title="Habits" />
+      <PageHeader area="habits" title="Habits" />
 
       {error && (
         <p role="alert" className={`mt-4 ${errorText}`}>

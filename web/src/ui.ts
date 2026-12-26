@@ -2,6 +2,10 @@ import { flushSync } from 'react-dom'
 
 /** Class names shared by every screen, so they look like one app. */
 export const card = 'rounded-lg border border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-800'
+/** The dotted background of the map, which every section lies on. */
+export const canvas =
+  'bg-neutral-50 bg-[radial-gradient(var(--color-neutral-200)_1px,transparent_1px)] bg-size-[1.5rem_1.5rem] dark:bg-neutral-900 dark:bg-[radial-gradient(var(--color-neutral-800)_1px,transparent_1px)]'
+export const sheet = `p-6 ${card}`
 export const field =
   'rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm transition-colors hover:border-neutral-400 dark:border-neutral-600 dark:bg-neutral-800 dark:hover:border-neutral-500'
 export const primaryButton =

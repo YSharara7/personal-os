@@ -52,7 +52,7 @@ export function Projects({ kind, projects, loadError, reload, onOpen }: Props) {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <PageHeader title={texts.title} subtitle={texts.subtitle} />
+      <PageHeader area={kind === 'class' ? 'classes' : 'projects'} title={texts.title} subtitle={texts.subtitle} />
 
       <form onSubmit={create} className="mt-5 flex max-w-xl gap-2">
         <input

@@ -46,7 +46,7 @@ export function InlineText({
         if (required && !text) event.target.value = value
         else if (text !== value) onSave(text)
       }}
-      className={`field-sizing-content min-w-0 resize-none rounded-md bg-transparent px-1.5 -outline-offset-1 transition-colors placeholder:text-neutral-500 hover:bg-neutral-100 dark:placeholder:text-neutral-400 dark:hover:bg-neutral-800 ${className}`}
+      className={`field-sizing-content min-w-0 resize-none rounded-md bg-transparent px-1.5 -outline-offset-1 transition-colors placeholder:text-neutral-500 hover:bg-neutral-100 dark:placeholder:text-neutral-400 dark:hover:bg-neutral-700/60 ${className}`}
     />
   )
 }
@@ -65,7 +65,7 @@ export function InlineDate({ label, value, className = '', onSave }: DateProps) 
         const date = event.target.value
         if (date === '' || date >= '2000') onSave(date || null)
       }}
-      className={`rounded-md bg-transparent px-1.5 py-0.5 text-sm transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800 ${className}`}
+      className={`rounded-md bg-transparent px-1.5 py-0.5 text-sm transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-700/60 ${className}`}
     />
   )
 }

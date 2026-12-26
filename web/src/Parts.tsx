@@ -23,9 +23,9 @@ type Props = {
   onChange: (change: (current: Part[]) => Part[]) => void
 }
 
-const cell = 'border-b border-neutral-200 py-1 pr-2 dark:border-neutral-800'
+const cell = 'border-b border-neutral-200 py-1 pr-2 dark:border-neutral-700'
 const numberInput =
-  'rounded-md bg-transparent px-1.5 py-1 text-right tabular-nums transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800'
+  'rounded-md bg-transparent px-1.5 py-1 text-right tabular-nums transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-700/60'
 
 export function Parts({ projectId, parts, run, onChange }: Props) {
   function update(part: Part, fields: Partial<Part>) {
@@ -144,7 +144,7 @@ export function Parts({ projectId, parts, run, onChange }: Props) {
                           const link = text && !/^https?:\/\//i.test(text) ? `https://${text}` : text
                           if (link !== part.link) void update(part, { link })
                         }}
-                        className={`min-w-0 flex-1 truncate rounded-md bg-transparent px-1.5 py-1 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800 ${quietText}`}
+                        className={`min-w-0 flex-1 truncate rounded-md bg-transparent px-1.5 py-1 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-700/60 ${quietText}`}
                       />
                       {part.link && (
                         <a
@@ -160,7 +160,7 @@ export function Parts({ projectId, parts, run, onChange }: Props) {
                       )}
                     </span>
                   </td>
-                  <td className="border-b border-neutral-200 dark:border-neutral-800">
+                  <td className="border-b border-neutral-200 dark:border-neutral-700">
                     <button
                       aria-label={`Delete part ${part.name}`}
                       title="Delete"

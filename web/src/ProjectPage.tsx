@@ -7,7 +7,7 @@ import { Parts } from './Parts'
 import { Progress } from './Progress'
 import { STATUSES, type LogEntry, type Milestone, type Part, type Project, type ProjectSummary } from './projectTypes'
 import { Tasks } from './Tasks'
-import { animate, card, errorText, field, primaryButton, quietButton, quietText } from './ui'
+import { animate, card, errorText, field, primaryButton, quietButton, quietText, sheet } from './ui'
 
 // Loaded only when a project is opened, because the editor is large.
 const NotesEditor = lazy(() => import('./NotesEditor'))
@@ -112,12 +112,12 @@ export function ProjectPage({ id, summary, allTags, onChanged, onDeleted }: Prop
   if (!project) return problem || <p className={`animate-late text-sm ${quietText}`}>Loading…</p>
 
   return (
-    <div className="mx-auto max-w-3xl animate-rise pb-24">
+    <div className={`mx-auto max-w-4xl animate-rise lg:px-12 ${sheet}`}>
       <details name="menu" className="relative w-fit">
         <summary
           aria-label="Change icon"
           title="Change icon"
-          className="cursor-pointer list-none rounded-lg p-1 text-6xl leading-none transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800"
+          className="cursor-pointer list-none rounded-lg p-1 text-6xl leading-none transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-700/60"
         >
           {project.icon}
         </summary>
@@ -158,7 +158,7 @@ export function ProjectPage({ id, summary, allTags, onChanged, onDeleted }: Prop
       />
       {problem}
 
-      <dl className="mt-4 grid grid-cols-[7rem_1fr] items-center gap-y-1.5 border-b border-neutral-200 px-1.5 pb-5 text-sm dark:border-neutral-800">
+      <dl className="mt-4 grid grid-cols-[7rem_1fr] items-center gap-y-1.5 border-b border-neutral-200 px-1.5 pb-5 text-sm dark:border-neutral-700">
         <dt className={quietText}>Status</dt>
         <dd>
           <StatusSelect
@@ -186,7 +186,7 @@ export function ProjectPage({ id, summary, allTags, onChanged, onDeleted }: Prop
                     const time = e.target.value || null
                     if (time !== (project[field]?.slice(0, 5) ?? null)) void update({ [field]: time })
                   }}
-                  className="rounded-md bg-transparent px-1.5 py-0.5 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                  className="rounded-md bg-transparent px-1.5 py-0.5 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-700/60"
                 />
               ))}
             </dd>
@@ -222,7 +222,7 @@ export function ProjectPage({ id, summary, allTags, onChanged, onDeleted }: Prop
         {project.milestones.map((milestone) => (
           <li
             key={milestone.id}
-            className="group flex animate-rise items-start gap-2 rounded-md px-1.5 py-1 transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-800/60"
+            className="group flex animate-rise items-start gap-2 rounded-md px-1.5 py-1 transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-700/60"
           >
             <input
               type="checkbox"
@@ -309,7 +309,7 @@ export function ProjectPage({ id, summary, allTags, onChanged, onDeleted }: Prop
         </>
       )}
 
-      <div className="mt-16 border-t border-neutral-200 pt-4 text-sm dark:border-neutral-800">
+      <div className="mt-16 border-t border-neutral-200 pt-4 text-sm dark:border-neutral-700">
         {deleting ? (
           <div className="flex animate-rise flex-wrap items-center gap-2">
             <p>

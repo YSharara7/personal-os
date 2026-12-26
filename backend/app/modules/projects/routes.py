@@ -1,4 +1,5 @@
 import uuid
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -8,6 +9,7 @@ from sqlalchemy.orm import Session, defer, selectinload
 from app.core.db import get_session, utcnow
 from app.modules.projects.models import Milestone, Project
 from app.modules.projects.schemas import (
+    DeadlineOut,
     MilestoneCreate,
     MilestoneOut,
     MilestoneUpdate,
@@ -59,6 +61,25 @@ def list_projects(db: Db):
     query = select(Project).options(defer(Project.notes), selectinload(Project.milestones))
     projects = db.scalars(query.order_by(Project.created_at.desc(), Project.id))
     return [ProjectOut.model_validate(p).model_copy(update=counts.get(p.id, {})) for p in projects]
+
+
+# Above /{project_id}, which would otherwise match first.
+@router.get("/deadlines", response_model=list[DeadlineOut])
+def list_deadlines(due_from: date, due_to: date, db: Db):
+    """Those of finished projects are left out."""
+    found = []
+    query = select(Project).where(Project.status != "done").options(defer(Project.notes), selectinload(Project.milestones))
+    for project in db.scalars(query):
+        dated = [(m.id, m.title, m.due_on, m.completed_at is not None) for m in project.milestones]
+        dated.append((project.id, "Last day" if project.kind == "class" else "Deadline", project.deadline, False))
+        found += [
+            DeadlineOut(
+                id=id, project_id=project.id, project_name=project.name, kind=project.kind, title=title, due_on=due_on, completed=completed
+            )
+            for id, title, due_on, completed in dated
+            if due_on is not None and due_from <= due_on <= due_to
+        ]
+    return sorted(found, key=lambda deadline: (deadline.due_on, deadline.completed, deadline.title))
 
 
 @router.post("", response_model=ProjectDetail, status_code=201)

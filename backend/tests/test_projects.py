@@ -181,3 +181,21 @@ def test_classes_have_a_schedule(client):
     assert (cleared["starts_at"], cleared["ends_at"], cleared["meeting_days"]) == (None, "10:50:00", [])
     for bad in ({"meeting_days": [7]}, {"starts_at": "25:00"}, {"kind": "class"}):
         assert client.patch(url, json=bad).status_code == 422
+
+
+def test_deadlines_between_two_dates(client):
+    course = add(client, PROJECTS, name="Controls", kind="class")
+    project = add(client, PROJECTS, name="Drone")
+    client.patch(f"{PROJECTS}/{project['id']}", json={"deadline": "2027-01-10"})
+    for title, due_on in (("Final", "2027-01-31"), ("Midterm", "2027-01-10"), ("Quiz", "2027-01-01"), ("Someday", None)):
+        add(client, f"{PROJECTS}/{course['id']}/milestones", title=title, due_on=due_on)
+
+    def found():
+        rows = client.get(f"{PROJECTS}/deadlines", params={"due_from": "2027-01-02", "due_to": "2027-01-31"}).json()
+        return [(row["title"], row["project_name"], row["kind"], row["due_on"], row["completed"]) for row in rows]
+
+    drone = ("Deadline", "Drone", "project", "2027-01-10", False)
+    midterm = ("Midterm", "Controls", "class", "2027-01-10", False)
+    assert found() == [drone, midterm, ("Final", "Controls", "class", "2027-01-31", False)]
+    client.patch(f"{PROJECTS}/{course['id']}", json={"status": "done"})
+    assert found() == [drone]

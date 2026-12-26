@@ -3,13 +3,14 @@ import { api, message } from './api'
 import { Backups, type BackupStatus } from './Backups'
 import { Calendar } from './Calendar'
 import { Habits } from './Habits'
-import { Home, type Area } from './Home'
+import type { Area } from './areas'
+import { Home } from './Home'
 import { Icon } from './Icon'
 import { ProjectPage } from './ProjectPage'
 import { Projects } from './Projects'
 import type { ProjectSummary } from './projectTypes'
 import { Tasks, VIEWS, type View } from './Tasks'
-import { animate } from './ui'
+import { animate, canvas } from './ui'
 
 type Page = 'home' | View | 'calendar' | 'habits' | 'projects' | 'classes' | 'backups'
 /** Where the user is. At most one of `tag` and `project` is set. */
@@ -73,11 +74,11 @@ export function App() {
 
   const backupProblem =
     statusError || status?.error
-      ? 'Failed'
+      ? 'The last backup failed'
       : status && !status.password_set
-        ? 'Off'
+        ? 'Off. Choose a password to turn them on.'
         : status && !status.onedrive_signed_in
-          ? 'Not in cloud'
+          ? 'Not in the cloud yet'
           : ''
 
   function navItem(to: Place, label: string, icon: ReactNode, extra?: ReactNode) {
@@ -97,7 +98,7 @@ export function App() {
 
   if (page === 'home') {
     return (
-      <main className="flex h-screen overflow-y-auto bg-neutral-50 bg-[radial-gradient(var(--color-neutral-200)_1px,transparent_1px)] bg-size-[1.5rem_1.5rem] p-6 text-neutral-900 lg:p-10 dark:bg-neutral-900 dark:bg-[radial-gradient(var(--color-neutral-800)_1px,transparent_1px)] dark:text-neutral-100">
+      <main className={`flex h-screen overflow-y-auto p-6 text-neutral-900 lg:p-10 dark:text-neutral-100 ${canvas}`}>
         <Home
           userName={userName}
           projects={projects}
@@ -118,8 +119,8 @@ export function App() {
       : 'tasks'
 
   return (
-    <div className="flex h-screen bg-white text-neutral-900 dark:bg-neutral-900 dark:text-neutral-100">
-      <aside className="flex w-56 shrink-0 flex-col overflow-y-auto bg-neutral-50 p-3 text-sm dark:bg-neutral-950">
+    <div className={`flex h-screen text-neutral-900 dark:text-neutral-100 ${canvas}`}>
+      <aside className="flex w-60 shrink-0 flex-col overflow-y-auto p-3 text-sm">
         <nav className="flex flex-col gap-0.5">
           <button
             onClick={() => animate(() => setPlace({ page: 'home' }))}
@@ -182,13 +183,11 @@ export function App() {
                 )}
             </>
           )}
-          {area === 'habits' && navItem({ page: 'habits' }, 'Habits', <Icon name="habits" className="size-4.5" />)}
-          {area === 'backups' && navItem({ page: 'backups' }, 'Backups', <Icon name="backups" className="size-4.5" />)}
         </nav>
       </aside>
       <main
         style={{ viewTransitionName: `area-${area}` }}
-        className="zoom relative min-w-0 flex-1 bg-white dark:bg-neutral-900 overflow-y-auto px-6 py-8 lg:px-12"
+        className={`zoom relative min-w-0 flex-1 overflow-y-auto px-6 py-8 lg:px-12 ${canvas}`}
       >
         {page === 'backups' ? (
           <Backups status={status} loadError={statusError} reload={loadStatus} />
@@ -222,6 +221,7 @@ export function App() {
           />
         ) : (
           <Tasks
+            sheet
             view={page}
             tag={tag}
             allTags={tags.map((t) => t.name)}
