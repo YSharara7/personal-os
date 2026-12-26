@@ -20,9 +20,11 @@ def get_status(request: Request):
     return CalendarStatus(
         connected=credentials is not None,
         can_send=bool(credentials and credentials.get("can_send")),
+        can_read_sleep=bool(credentials and credentials.get("can_read_sleep")),
         connecting=state.attempt is not None,
         synced_at=state.synced_at,
         error=state.error,
+        sleep_error=state.sleep_error,
         sign_in_ended=state.sign_in_ended,
     )
 

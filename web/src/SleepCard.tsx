@@ -108,7 +108,7 @@ function EnergyDay({ energy: { score, points } }: { energy: Energy }) {
 let latest: Sleep | undefined
 
 /** Last night's sleep from the user's Fitbit, on the home page. It has no page of its own. */
-export function SleepCard({ onOpenCalendar }: { onOpenCalendar: () => void }) {
+export function SleepCard({ onOpenConnections }: { onOpenConnections: () => void }) {
   const [sleep, setSleep] = useState(latest)
   const [error, setError] = useState('')
 
@@ -189,7 +189,7 @@ export function SleepCard({ onOpenCalendar }: { onOpenCalendar: () => void }) {
           </button>
         ) : (
           sleep && (
-            <button onClick={onOpenCalendar} className={button}>
+            <button onClick={onOpenConnections} className={button}>
               Connect Google Calendar first, then your Fitbit
             </button>
           )

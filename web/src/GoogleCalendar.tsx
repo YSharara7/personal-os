@@ -18,9 +18,11 @@ export type CalendarEvent = {
 export type GoogleStatus = {
   connected: boolean
   can_send: boolean
+  can_read_sleep: boolean
   connecting: boolean
   synced_at: string | null
   error: string | null
+  sleep_error: string | null
   sign_in_ended: boolean
 }
 
@@ -36,7 +38,7 @@ export function eventText(event: CalendarEvent) {
 }
 
 /** Connects to Google Calendar, and shows how the connection is doing. */
-export function GoogleCalendar({ onSynced }: { onSynced: () => void }) {
+export function GoogleCalendar() {
   const [status, setStatus] = useState<GoogleStatus>()
   const [error, setError] = useState('')
   const [open, setOpen] = useState(false)
@@ -70,8 +72,7 @@ export function GoogleCalendar({ onSynced }: { onSynced: () => void }) {
     if (!syncedAt) return
     setOpen(false)
     setClient({ client_id: '', client_secret: '' })
-    onSynced()
-  }, [syncedAt, onSynced])
+  }, [syncedAt])
 
   async function readFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -93,11 +94,10 @@ export function GoogleCalendar({ onSynced }: { onSynced: () => void }) {
   const disconnect = () =>
     void run(async () => {
       await api('DELETE', '/calendar/connection')
-      onSynced()
       return api<GoogleStatus>('GET', '/calendar')
     })
 
-  const problem = error || status?.error
+  const problem = error || status?.error || status?.sleep_error
 
   return (
     <section aria-label="Google Calendar" className={`mt-6 text-sm ${sheet}`}>
@@ -110,7 +110,7 @@ export function GoogleCalendar({ onSynced }: { onSynced: () => void }) {
               ? syncedAt
                 ? `Updated at ${new Date(syncedAt).toLocaleTimeString(undefined, { timeStyle: 'short' })}`
                 : 'Connected'
-              : status && 'Shows your Google events here, and your tasks, classes and deadlines there.'}
+              : status && 'Shows your Google events in PersonalOS, and your tasks, classes and deadlines in Google.'}
         </p>
         {status?.sign_in_ended && !status.connecting && (
           <button
@@ -155,6 +155,26 @@ export function GoogleCalendar({ onSynced }: { onSynced: () => void }) {
           >
             Send to Google too
           </button>
+        </div>
+      )}
+
+      {status?.connected && !status.sign_in_ended && !status.connecting && (
+        <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-neutral-200 pt-4 dark:border-neutral-700">
+          <h2 className="text-base font-semibold">Fitbit</h2>
+          <p className={`min-w-60 flex-1 ${quietText}`}>
+            {status.can_read_sleep
+              ? 'Connected. Your sleep shows on the home page.'
+              : 'Shows your sleep on the home page. Set your Fitbit up in the Google Health app on your phone first.'}
+          </p>
+          {!status.can_read_sleep && (
+            <button
+              disabled={busy}
+              onClick={() => void run(() => api<GoogleStatus>('POST', '/calendar/connect?sleep=true'))}
+              className={primaryButton}
+            >
+              Connect your Fitbit
+            </button>
+          )}
         </div>
       )}
 

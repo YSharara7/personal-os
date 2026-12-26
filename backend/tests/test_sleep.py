@@ -121,20 +121,21 @@ def night(woke="2027-01-05T07:00", hours=8.5, asleep=480):
 
 
 def test_energy_score():
-    assert energy.score([night()]) == 100
+    assert energy.score([night()], 480) == 100
     short = night(hours=5.5, asleep=300)
-    assert energy.score([night(), night(), short]) < energy.score([night()])
+    assert energy.score([night(), night(), short], 480) < energy.score([night()], 480)
+    assert energy.score([night(asleep=420, hours=7.5)], 420) == 100 > energy.score([night(asleep=420, hours=7.5)], 480)
     # A bad week still counts after one good night, and a broken night is worse than an unbroken one.
-    assert energy.score([short, short, night()]) < 100
-    assert energy.score([night(hours=11)]) < 100
-    assert energy.score([night(hours=3, asleep=60)]) == 0 + round(20 * energy.between(60 / 180, 0.7, 0.9))
+    assert energy.score([short, short, night()], 480) < 100
+    assert energy.score([night(hours=11)], 480) < 100
+    assert energy.score([night(hours=3, asleep=60)], 480) == 0 + round(20 * energy.between(60 / 180, 0.7, 0.9))
 
 
 def test_energy_is_low_after_waking_up_and_at_night():
-    points = energy.day([night()])
+    points = energy.day([night()], 480)
     at = {moment.strftime("%H:%M"): level for moment, level in points}
     assert at["07:00"] < 50 < at["09:00"] < at["12:00"]
     assert at["23:00"] < 70 < at["17:00"]
     # Someone who sleeps from 3 to 11 has the same day, four hours later.
-    later = energy.day([night("2027-01-05T11:00")])
+    later = energy.day([night("2027-01-05T11:00")], 480)
     assert [level for _, level in later] == [level for _, level in points]

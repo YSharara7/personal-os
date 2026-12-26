@@ -4,6 +4,7 @@ import '@blocknote/mantine/style.css'
 import { useCreateBlockNote } from '@blocknote/react'
 import { useEffect, useRef, useState } from 'react'
 import { message } from './api'
+import { useTheme } from './settings'
 import { errorText, quietText } from './ui'
 
 // Without these: they would load files from the internet. Photos go in the build log.
@@ -16,6 +17,7 @@ type Props = { initial: object[]; onSave: (notes: object[]) => Promise<unknown> 
 
 /** `initial` is only read once: afterwards the editor holds the text. */
 export default function NotesEditor({ initial, onSave }: Props) {
+  const theme = useTheme()
   const editor = useCreateBlockNote({
     schema,
     initialContent: initial.length > 0 ? (initial as PartialBlock<typeof schema.blockSchema>[]) : undefined,
@@ -72,6 +74,7 @@ export default function NotesEditor({ initial, onSave }: Props) {
       </div>
       <BlockNoteView
         editor={editor}
+        theme={theme}
         aria-label="Notes"
         className="notes"
         onChange={() => {

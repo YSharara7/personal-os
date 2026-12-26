@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_session, utcnow
 from app.modules.calendar import service as google
+from app.modules.settings.models import load_settings
 from app.modules.sleep import energy
 from app.modules.sleep.models import Sleep
 
@@ -99,6 +100,7 @@ def read_sleep(request: Request, db: Annotated[Session, Depends(get_session)]):
             minutes_rem=sleep.minutes_rem,
             minutes_light=sleep.minutes_light,
         )
-        points = [EnergyPoint(at=at, level=level) for at, level in energy.day(nights)]
-        out.energy = EnergyOut(score=energy.score(nights), points=points)
+        goal = load_settings(db).sleep_goal_minutes
+        points = [EnergyPoint(at=at, level=level) for at, level in energy.day(nights, goal)]
+        out.energy = EnergyOut(score=energy.score(nights, goal), points=points)
     return out

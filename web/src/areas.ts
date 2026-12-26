@@ -23,9 +23,9 @@ export const AREAS = {
     icon: 'habits',
     color: 'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300',
   },
-  backups: {
-    title: 'Backups',
-    icon: 'backups',
+  settings: {
+    title: 'Settings',
+    icon: 'settings',
     color: 'bg-neutral-200 text-neutral-700 dark:bg-neutral-700 dark:text-neutral-200',
   },
 } satisfies Record<string, { title: string; icon: IconName; color: string }>

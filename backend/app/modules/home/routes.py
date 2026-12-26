@@ -10,7 +10,7 @@ from app.modules.home.models import HomeLayout
 
 router = APIRouter(prefix="/home-layout", tags=["home"])
 Db = Annotated[Session, Depends(get_session)]
-Card = Literal["tasks", "calendar", "projects", "classes", "habits", "sleep", "backups"]
+Card = Literal["tasks", "calendar", "projects", "classes", "habits", "sleep", "settings"]
 
 
 class Layout(BaseModel):

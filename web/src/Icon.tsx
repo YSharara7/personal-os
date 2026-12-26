@@ -22,6 +22,8 @@ const PATHS = {
   add: 'M12 5v14M5 12h14',
   delete: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
   sleep: 'M20 14A8 8 0 1 1 10 4a6.500 6.500 0 0 0 10 10z',
+  settings: 'M4 7h9M17 7h3M15 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M4 17h3M11 17h9M9 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4',
+  connections: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
   flag: 'M6 21V4h12l-3 4 3 4H6',
 }
 export type IconName = keyof typeof PATHS

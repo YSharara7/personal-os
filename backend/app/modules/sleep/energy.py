@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from math import cos, exp, pi
 
-NEED = 8 * 60  # minutes a night, the middle of the 7 to 9 hours advised for adults
 NOTHING = 3 * 60  # so little sleep counts as none
 STEP = timedelta(minutes=30)
 HOURS_AWAKE = 16
@@ -29,13 +28,13 @@ def between(value: float, low: float, high: float) -> float:
     return min(1, max(0, (value - low) / (high - low)))
 
 
-def score(nights: list[Night]) -> int:
-    """From 0 to 100. The last night comes last. Nights without data are left out, not counted as no sleep."""
+def score(nights: list[Night], goal: int) -> int:
+    """From 0 to 100, against the minutes of sleep the user aims for. The last night comes last. Nights without data are left out, not counted as no sleep."""
     last = nights[-1]
     week = sum(night.minutes_asleep for night in nights) / len(nights)
     in_bed = (last.ended_at - last.started_at).total_seconds() / 60
     unbroken = between(last.minutes_asleep / in_bed, 0.7, 0.9) if in_bed > 0 else 0
-    parts = 0.5 * between(last.minutes_asleep, NOTHING, NEED) + 0.3 * between(week, NOTHING, NEED) + 0.2 * unbroken
+    parts = 0.5 * between(last.minutes_asleep, NOTHING, goal) + 0.3 * between(week, NOTHING, goal) + 0.2 * unbroken
     return round(100 * parts)
 
 
@@ -55,12 +54,12 @@ def alertness(hours_awake: float, clock: float) -> float:
     return left + body_clock + waking_up
 
 
-def day(nights: list[Night]) -> list[tuple[datetime, int]]:
+def day(nights: list[Night], goal: int) -> list[tuple[datetime, int]]:
     """The level every half hour after waking up. The highest one is the score."""
     woke, shift = nights[-1].ended_at, clock_shift(nights)
     times = [woke + STEP * step for step in range(HOURS_AWAKE * 2 + 1)]
     levels = [
         max(0, alertness((at - woke).total_seconds() / 3600, at.hour + at.minute / 60 - shift) - 4) for at in times
     ]
-    top = score(nights) / max(levels)
+    top = score(nights, goal) / max(levels)
     return [(at, round(level * top)) for at, level in zip(times, levels)]

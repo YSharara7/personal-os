@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { api, message } from './api'
 import { addDays, formatTime, isoDate } from './dates'
-import { eventsOn, eventText, GoogleCalendar, startOn, type CalendarEvent } from './GoogleCalendar'
+import { eventsOn, eventText, startOn, type CalendarEvent, type GoogleStatus } from './GoogleCalendar'
 import { Icon } from './Icon'
 import { PageHeader } from './PageHeader'
 import { classesOn, meetingText, type Deadline, type ProjectSummary } from './projectTypes'
@@ -32,11 +32,12 @@ type Props = {
   projects: ProjectSummary[]
   onNavigate: (view: View) => void
   onOpenProject: (id: string) => void
+  onOpenConnections: () => void
   onLoaded: () => void
 }
 
 /** A month of deadlines, tasks, classes and Google events, with the chosen day's list below it. */
-export function Calendar({ onLoaded, ...taskProps }: Props) {
+export function Calendar({ onLoaded, onOpenConnections, ...taskProps }: Props) {
   const now = new Date()
   const today = isoDate(now)
   const [month, setMonth] = useState(() => firstOfMonth(now))
@@ -46,6 +47,7 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
   const [tasks, setTasks] = useState<Task[]>([])
   const [deadlines, setDeadlines] = useState<Deadline[]>([])
   const [events, setEvents] = useState<CalendarEvent[]>([])
+  const [google, setGoogle] = useState<GoogleStatus>()
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
   const dayList = useRef<HTMLElement>(null)
@@ -62,12 +64,14 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
       api<Task[]>('GET', `/tasks?limit=500&due_from=${from}&due_to=${to}`),
       api<Deadline[]>('GET', `/projects/deadlines?due_from=${from}&due_to=${to}`),
       api<CalendarEvent[]>('GET', `/calendar/events?due_from=${from}&due_to=${to}`),
+      api<GoogleStatus>('GET', '/calendar'),
     ]).then(
-      ([loadedTasks, loadedDeadlines, loadedEvents]) => {
+      ([loadedTasks, loadedDeadlines, loadedEvents, loadedGoogle]) => {
         if (stale) return
         setTasks(loadedTasks)
         setDeadlines(loadedDeadlines)
         setEvents(loadedEvents)
+        setGoogle(loadedGoogle)
         setError('')
       },
       (e: unknown) => !stale && setError(message(e)),
@@ -82,8 +86,6 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
     setVersion((v) => v + 1)
     onLoaded()
   }, [onLoaded])
-
-  const reload = useCallback(() => setVersion((v) => v + 1), [])
 
   function show(next: Date) {
     setDirection(Math.sign(next.getTime() - month.getTime()))
@@ -300,7 +302,11 @@ export function Calendar({ onLoaded, ...taskProps }: Props) {
         />
       </section>
 
-      <GoogleCalendar onSynced={reload} />
+      {google && (!google.connected || google.sign_in_ended) && (
+        <button onClick={onOpenConnections} className={`mt-4 ${quietButton} ${quietText}`}>
+          {google.connected ? 'Sign in to Google again to update your events' : 'Connect Google Calendar'} →
+        </button>
+      )}
     </div>
   )
 }

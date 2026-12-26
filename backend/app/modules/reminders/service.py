@@ -5,7 +5,7 @@ import logging
 import os
 import subprocess
 import sys
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from xml.sax.saxutils import escape
 
 from fastapi import FastAPI
@@ -14,10 +14,10 @@ from sqlalchemy.orm import Session
 
 from app.modules.projects.models import Project
 from app.modules.projects.routes import list_deadlines
+from app.modules.settings.models import load_settings
 from app.modules.tasks.models import Task
 
-# Reminders without a time of their own come at nine in the morning, this many days before.
-MORNING = time(9)
+# Reminders without a time of their own come this many days before, at the time in the settings.
 EXAM_DAYS = (7, 1, 0)
 ASSIGNMENT_DAYS = (1, 0)
 # How far ahead Windows gets them. Every start and every change moves this along.
@@ -61,12 +61,15 @@ def day_text(days: int) -> str:
 def wanted(db: Session, now: datetime) -> list[Reminder]:
     """When, title and text of what is ahead, in local time: tasks at their time, and the exams and assignments of
     classes on the mornings before."""
+    settings = load_settings(db)
+    if not settings.reminders_on:
+        return []
     last = now.date() + timedelta(days=DAYS_AHEAD)
     found: list[Reminder] = []
 
     def mornings(due_on: date, days_before: tuple[int, ...], title: str, text: str) -> None:
         for days in days_before:
-            found.append((datetime.combine(due_on - timedelta(days=days), MORNING), title, text + day_text(days)))
+            found.append((datetime.combine(due_on - timedelta(days=days), settings.remind_at), title, text + day_text(days)))
 
     classes = {id: name for id, name in db.execute(select(Project.id, Project.name).where(Project.kind == "class", Project.status != "done"))}
     for deadline in list_deadlines(now.date(), last, db):

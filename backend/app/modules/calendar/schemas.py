@@ -20,10 +20,13 @@ class CalendarStatus(BaseModel):
     connected: bool
     # Whether PersonalOS may also send to Google.
     can_send: bool
+    can_read_sleep: bool
     # Waiting for the user to sign in with the browser.
     connecting: bool
     synced_at: datetime | None
     error: str | None
+    # Apart from `error`, because the calendar works without sleep.
+    sleep_error: str | None
     # Connected, but the user has to sign in again.
     sign_in_ended: bool
 

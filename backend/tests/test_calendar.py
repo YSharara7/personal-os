@@ -147,7 +147,7 @@ def test_connect_copies_events_and_disconnect_forgets_everything(client, google,
     assert "secret" not in client.get(CALENDAR).text
 
     assert client.delete(f"{CALENDAR}/connection").status_code == 204
-    assert client.get(CALENDAR).json() == {"connected": False, "can_send": False, "connecting": False, "synced_at": None, "error": None, "sign_in_ended": False}
+    assert client.get(CALENDAR).json() == {"connected": False, "can_send": False, "can_read_sleep": False, "connecting": False, "synced_at": None, "error": None, "sleep_error": None, "sign_in_ended": False}
     assert (events(client), service.vault, google.calendars) == ([], {}, {})
     assert google.forms[-1] == (service.REVOKE_URL, {"token": "refresh"})
 

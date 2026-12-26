@@ -5,6 +5,7 @@ import app.modules.goals.models  # noqa: F401
 import app.modules.habits.models  # noqa: F401
 import app.modules.home.models  # noqa: F401
 import app.modules.projects.models  # noqa: F401
+import app.modules.settings.models  # noqa: F401
 import app.modules.sleep.models  # noqa: F401
 import app.modules.tasks.models  # noqa: F401
 from app.core.db import Base, make_engine

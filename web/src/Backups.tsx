@@ -97,7 +97,7 @@ export function Backups({ status, loadError, reload }: Props) {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader area="backups" title="Backups" subtitle="An encrypted copy of everything, saved once a day" />
+      <PageHeader area="settings" title="Backups" subtitle="An encrypted copy of everything, saved once a day" />
 
       {status && !status.onedrive_signed_in && (
         <p className={warning}>

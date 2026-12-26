@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Set by settings.ts, because the user can choose another theme than the one of Windows. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @theme {
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --animate-rise: rise 0.2s ease-out;

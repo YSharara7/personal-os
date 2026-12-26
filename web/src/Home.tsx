@@ -71,18 +71,30 @@ let introPlayed = false
 let savedLayout = DEFAULT_LAYOUT
 
 type Props = {
-  /** Empty until it is loaded. */
+  /** Empty when the settings could not be loaded. */
   userName: string
   projects?: ProjectSummary[]
   projectsError: string
   backupProblem: string
+  showQuote: boolean
   onOpen: (area: Area) => void
+  onOpenConnections: () => void
   onOpenClass: (id: string) => void
   reload: () => void
 }
 
 /** The main screen: a map of every section, with what matters most in each. */
-export function Home({ userName, projects, projectsError, backupProblem, onOpen, onOpenClass, reload }: Props) {
+export function Home({
+  userName,
+  showQuote,
+  projects,
+  projectsError,
+  backupProblem,
+  onOpen,
+  onOpenConnections,
+  onOpenClass,
+  reload,
+}: Props) {
   const [tasks, setTasks] = useState<Task[]>()
   const [habits, setHabits] = useState<Habit[]>()
   const [deadlines, setDeadlines] = useState<Deadline[]>([])
@@ -300,12 +312,12 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
         </span>
       </AreaCard>
     ),
-    backups: (
-      <AreaCard area="backups" onOpen={onOpen}>
+    settings: (
+      <AreaCard area="settings" onOpen={onOpen}>
         {backupProblem ? (
           <span className="font-medium text-amber-800 dark:text-amber-400">{backupProblem}</span>
         ) : (
-          <span className={quietText}>Your data is backed up daily</span>
+          <span className={quietText}>Your data is backed up every day</span>
         )}
       </AreaCard>
     ),
@@ -332,7 +344,7 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
         {projects && building.length === 0 && <span className={quietText}>What do you want to build?</span>}
       </AreaCard>
     ),
-    sleep: <SleepCard onOpenCalendar={() => onOpen('calendar')} />,
+    sleep: <SleepCard onOpenConnections={onOpenConnections} />,
     habits: (
       <AreaCard
         area="habits"
@@ -480,10 +492,12 @@ export function Home({ userName, projects, projectsError, backupProblem, onOpen,
             <p className={`text-sm ${quietText}`}>
               {now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
             </p>
-            <figure className={`mt-3 text-sm ${quietText}`}>
-              <blockquote className="italic">“{quote}”</blockquote>
-              <figcaption className="text-xs">{author}</figcaption>
-            </figure>
+            {showQuote && (
+              <figure className={`mt-3 text-sm ${quietText}`}>
+                <blockquote className="italic">“{quote}”</blockquote>
+                <figcaption className="text-xs">{author}</figcaption>
+              </figure>
+            )}
             {reminders.length > 0 && (
               <ul
                 aria-label="Due soon"

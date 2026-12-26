@@ -4,7 +4,7 @@ export type HomeCard = Area | 'sleep'
 /** The cards in the left, middle and right column, from top to bottom. */
 export type Layout = HomeCard[][]
 
-export const DEFAULT_LAYOUT: Layout = [['tasks', 'calendar', 'backups'], ['projects'], ['sleep', 'habits', 'classes']]
+export const DEFAULT_LAYOUT: Layout = [['tasks', 'calendar', 'settings'], ['projects'], ['sleep', 'habits', 'classes']]
 
 /** A layout saved before a card existed gets that card at the bottom of its usual column. */
 export function complete(saved: Layout | null): Layout {

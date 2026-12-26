@@ -1,5 +1,4 @@
 import asyncio
-import getpass
 import os
 import secrets
 from contextlib import asynccontextmanager
@@ -22,6 +21,7 @@ from app.modules.projects.build_routes import router as build_router
 from app.modules.projects.routes import milestones_router
 from app.modules.projects.routes import router as projects_router
 from app.modules.reminders import service as reminders
+from app.modules.settings.routes import router as settings_router
 from app.modules.sleep.routes import router as sleep_router
 from app.modules.tasks.routes import router as tasks_router
 from app.modules.tasks.routes import tags_router
@@ -95,13 +95,9 @@ def create_app(token: str | None = None, web_dir: Path | None = None) -> FastAPI
     api.include_router(goals_router)
     api.include_router(home_router)
     api.include_router(calendar_router)
+    api.include_router(settings_router, dependencies=on_calendar)
     api.include_router(sleep_router)
     api.include_router(backups_router)
-
-    @api.get("/user", tags=["user"])
-    def read_user() -> dict[str, str]:
-        """The Windows account name, for the greeting."""
-        return {"name": getpass.getuser()}
 
     app.include_router(api)
 
